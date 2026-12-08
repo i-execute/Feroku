@@ -1,27 +1,48 @@
 <p align="center">
-  <a href="https://t.me/I_execute"><img src="https://img.shields.io/badge/Telegram-@I__execute-26A5E4?style=flat&logo=telegram&logoColor=white" alt="Telegram" /></a>
+  <a href="https://t.me/I_execute"><img src="https://img.shields.io/badge/Telegram-%40I__execute-545a92?style=flat&labelColor=3c4279&logo=telegram&logoColor=white" alt="Telegram"></a>
+  <img src="https://img.shields.io/badge/Python-3.10%2B-5862c4?style=flat&labelColor=3c4279&logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/Powered%20by-Telethon-545a92?style=flat&labelColor=3c4279" alt="Telethon">
+  <img src="https://img.shields.io/badge/Release-v3.0.0-5862c4?style=flat&labelColor=3c4279" alt="Release">
 </p>
 
-# Feroku Userbot
+<p align="center">
+  <img src="Storage/Feroku.PNG" alt="Feroku logo" width="96">
+</p>
 
-Feroku is a modular Telegram userbot built with Telethon. It supports terminal-based first-time configuration, Telegram authorization through a private bot, automatic daemon installation, module management, backups, and session recovery.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Storage/feroku-hero-dark.svg">
+    <img src="Storage/feroku-hero-light.svg" alt="Feroku — modular Telegram userbot" width="840">
+  </picture>
+</p>
 
-## Requirements
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Storage/block-intro-dark.svg">
+    <img src="Storage/block-intro-light.svg" alt="intro" width="840">
+  </picture>
+</p>
 
-- Linux with systemd recommended
-- Python 3.10 or newer
-- Git
-- A Telegram API ID and API hash from [my.telegram.org](https://my.telegram.org)
-- A Telegram bot created with [BotFather](https://t.me/BotFather)
-- Inline mode enabled for the bot
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Storage/block-features-dark.svg">
+    <img src="Storage/block-features-light.svg" alt="Features" width="840">
+  </picture>
+</p>
 
-The bot token must be entered in the terminal. Feroku does not create a bot, open BotFather, enable inline mode, or restore the primary bot token from a backup.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Storage/block-requirements-dark.svg">
+    <img src="Storage/block-requirements-light.svg" alt="Requirements" width="840">
+  </picture>
+</p>
 
-## Installation
-
-Do not run Feroku as root: the daemon install refuses euid 0 for security reasons, installs a user unit only, and never calls sudo. Run the commands below as a regular user:
-
-Run the following commands:
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Storage/block-install-dark.svg">
+    <img src="Storage/block-install-light.svg" alt="Installation" width="840">
+  </picture>
+</p>
 
 ```bash
 git clone https://github.com/i-execute/Feroku.git
@@ -32,16 +53,41 @@ python3 -m pip install -r Storage/requirements.txt
 python3 -m feroku
 ```
 
-Complete the terminal prompts in this order:
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Storage/block-setup-dark.svg">
+    <img src="Storage/block-setup-light.svg" alt="Setup" width="840">
+  </picture>
+</p>
 
-1. Enter the Telegram API ID.
-2. Enter the Telegram API hash.
-3. Enter the bot token.
-4. Open the bot in Telegram and send `/start` to receive your Telegram ID.
-5. Enter that Telegram ID in the terminal.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Storage/block-roadmap-dark.svg">
+    <img src="Storage/block-roadmap-light.svg" alt="Roadmap — Feroku 3.1.0" width="840">
+  </picture>
+</p>
 
-After the Telegram ID is entered, no further SSH interaction is required. Feroku saves the setup state, creates `feroku.service`, releases the temporary process lock, and continues authorization independently. You can disconnect from SSH when the terminal confirms that setup is continuing in Telegram.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Storage/todo-dark.svg">
+    <img src="Storage/todo-light.svg" alt="Feroku 3.1.0 TODO" width="840">
+  </picture>
+</p>
 
-## License
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Storage/block-layout-dark.svg">
+    <img src="Storage/block-layout-light.svg" alt="Repository layout" width="840">
+  </picture>
+</p>
 
-Feroku is distributed under the GNU Affero General Public License v3.0. See [LICENSE](LICENSE) for details.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Storage/wave-dark.svg">
+    <img src="Storage/wave-light.svg" alt="" width="840">
+  </picture>
+</p>
+
+<p align="center"><a href="https://github.com/i-execute/Feroku">github.com/i-execute/Feroku</a></p>
+
+<p align="center"><strong>CopyLeft 2026</strong></p>
