@@ -282,7 +282,8 @@
         { text: "Inline targeting only in owner command", status: "doing" },
         { text: "Description in translator", status: "todo" },
         { text: "Rich everywhere via one command (switch rich)", status: "doing" },
-        { text: "Reload command that reloads one module", status: "todo" }
+        { text: "Reload command that reloads one module", status: "todo" },
+        { text: "Fix: .kill on inline form with sudo password — Error: No active command found in reply", status: "todo" }
       ]
     };
   }
