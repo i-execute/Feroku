@@ -301,7 +301,7 @@
     s += text(90, 110, "Modular Telegram userbot · Telethon · rich logs · modules", {
       size: 24, weight: 500, fill: t.onSurfaceVariant, cls: "up", delay: 0.15
     });
-    var chips = ["Python 3.10+", "Telethon 1.45", "systemd user daemon", "Inline & PM UI", "Module loader"];
+    var chips = ["Python 3.10+", "Telethon 1.46", "systemd user daemon", "Inline & PM UI", "Module loader"];
     var x = 28;
     chips.forEach(function (c, i) {
       var r = chip(x, 156, c, {

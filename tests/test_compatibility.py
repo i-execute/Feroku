@@ -182,11 +182,11 @@ class CrossForkMod(Module):
         self.assertIn("crossfork", module.commands)
 
     def test_telethon_is_pinned_and_supports_caption_position(self):
-        self.assertEqual(telethon.__version__, "1.45.0")
+        self.assertEqual(telethon.__version__, "1.46.0")
         content = InputBotInlineMessageText("test", invert_media=True)
         self.assertTrue(content.invert_media)
         requirements = Path("Storage/requirements.txt").read_text(encoding="utf-8")
-        self.assertIn("telethon==1.45.0", requirements.splitlines())
+        self.assertIn("telethon==1.46.0", requirements.splitlines())
         self.assertNotIn("aiogram", requirements.lower())
         self.assertFalse(Path("Storage/Compat.sh").exists())
         self.assertFalse(Path("Storage/Heroku.PNG").exists())
