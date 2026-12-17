@@ -706,6 +706,7 @@ class Modules:
         self.libraries = []
         self.watchers = []
         self._log_handlers = []
+        self._activity_listeners = set()
         self._core_commands = []
         self.__approve = []
         self.client = client
@@ -716,6 +717,19 @@ class Modules:
         asyncio.ensure_future(self._junk_collector())
         self.inline = InlineManager(self.client, self._db, self)
         install_client_compat(self.client, inline=self.inline)
+
+    def subscribe_activity(self, listener):
+        self._activity_listeners.add(listener)
+
+    def unsubscribe_activity(self, listener):
+        self._activity_listeners.discard(listener)
+
+    def emit_activity(self, kind, **fields):
+        for listener in tuple(self._activity_listeners):
+            try:
+                listener(kind, **fields)
+            except Exception:
+                logger.exception("Activity listener failed for %s", kind)
 
     def source_path(self, name: str) -> Path:
         """Return the persisted source path for a module class name."""
@@ -1197,6 +1211,7 @@ class Modules:
                 self.unregister_loops(module, "update")
 
                 self.modules.remove(module)
+                self.emit_activity("module_unloaded", module=type(module).__name__)
 
         self.modules += [instance]
 
@@ -1411,6 +1426,7 @@ class Modules:
         self.register_watchers(mod)
         self.register_raw_handlers(mod)
         self.register_bot_update_handlers(mod)
+        self.emit_activity("module_loaded", module=type(mod).__name__)
 
         if self._ready_sent and self.inline.init_complete:
             await self.send_inline_ready_one(mod)
@@ -1473,6 +1489,7 @@ class Modules:
 
             logger.debug("Removing module %s for unload", module)
             self.modules.remove(module)
+            self.emit_activity("module_unloaded", module=type(module).__name__)
             module._unloading = True
 
             managed_tasks = set(getattr(module, "_managed_tasks", ()))

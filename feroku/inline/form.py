@@ -455,6 +455,7 @@ class Form(InlineUnit):
                 await self._unload_unit(unit_id)
                 return False
 
+        self._allmodules.emit_activity("form_opened")
         return msg
 
     async def _form_inline_handler(self: "InlineManager", inline_query):

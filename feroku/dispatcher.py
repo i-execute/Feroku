@@ -18,9 +18,9 @@ from telethon import events
 from telethon.errors import FloodWaitError, RPCError
 from telethon.tl.types import Message
 
-from . import main, security, utils
+from . import security, utils
 from .database import Database
-from .loader import Modules
+from .loader import MAIN_DB_OWNER, Modules
 from .tl_cache import CustomTelegramClient
 
 logger = logging.getLogger(__name__)
@@ -290,14 +290,14 @@ class CommandDispatcher:
 
         initiator = getattr(event, "sender_id", 0)
 
-        stored_prefix = self._db.get(main.__name__, "command_prefix", ".")
+        stored_prefix = self._db.get(MAIN_DB_OWNER, "command_prefix", ".")
         main_prefix = utils.normalize_prefix(stored_prefix)
         if main_prefix != stored_prefix:
-            self._db.set(main.__name__, "command_prefix", main_prefix)
+            self._db.set(MAIN_DB_OWNER, "command_prefix", main_prefix)
         if initiator == self._client.tg_id:
             prefix = main_prefix
         else:
-            prefix = self._db.get(main.__name__, "command_prefixes", {})
+            prefix = self._db.get(MAIN_DB_OWNER, "command_prefixes", {})
             prefix = utils.normalize_prefix(
                 prefix.get(str(initiator)), main_prefix
             )
@@ -345,9 +345,9 @@ class CommandDispatcher:
         ):
             return False
 
-        blacklist_chats = self._db.get(main.__name__, "blacklist_chats", [])
-        whitelist_chats = self._db.get(main.__name__, "whitelist_chats", [])
-        whitelist_modules = self._db.get(main.__name__, "whitelist_modules", [])
+        blacklist_chats = self._db.get(MAIN_DB_OWNER, "blacklist_chats", [])
+        whitelist_chats = self._db.get(MAIN_DB_OWNER, "whitelist_chats", [])
+        whitelist_modules = self._db.get(MAIN_DB_OWNER, "whitelist_modules", [])
 
         if (chat_id := utils.get_chat_id(message)) in blacklist_chats or (
             whitelist_chats and chat_id not in whitelist_chats
@@ -379,12 +379,12 @@ class CommandDispatcher:
             pass
         elif (
             not event.is_private
-            and not self._db.get(main.__name__, "no_nickname", False)
-            and command not in self._db.get(main.__name__, "nonickcmds", [])
-            and initiator not in self._db.get(main.__name__, "nonickusers", [])
+            and not self._db.get(MAIN_DB_OWNER, "no_nickname", False)
+            and command not in self._db.get(MAIN_DB_OWNER, "nonickcmds", [])
+            and initiator not in self._db.get(MAIN_DB_OWNER, "nonickusers", [])
             and not self.security.check_tsec(initiator, command)
             and utils.get_chat_id(event)
-            not in self._db.get(main.__name__, "nonickchats", [])
+            not in self._db.get(MAIN_DB_OWNER, "nonickchats", [])
         ):
             return False
 
@@ -438,7 +438,7 @@ class CommandDispatcher:
         if await self._handle_tags(event, func):
             return False
 
-        if self._db.get(main.__name__, "grep", False) and not watcher:
+        if self._db.get(MAIN_DB_OWNER, "grep", False) and not watcher:
             message = self._handle_grep(message)
 
         return message, prefix, txt, func
@@ -459,7 +459,7 @@ class CommandDispatcher:
         if not message:
             return
 
-        message, _, _, func = message
+        message, _, command, func = message
 
         self._track(
             asyncio.ensure_future(
@@ -467,6 +467,7 @@ class CommandDispatcher:
                     func,
                     message,
                     self.command_exc,
+                    activity=(command.split()[0].lower(), type(getattr(func, "__self__", func)).__name__),
                 )
             )
         )
@@ -504,7 +505,7 @@ class CommandDispatcher:
                     )
                 )
         else:
-            if not self._db.get(main.__name__, "inlinelogs", True):
+            if not self._db.get(MAIN_DB_OWNER, "inlinelogs", True):
                 txt = (
                     "<b> Call</b>"
                     f" <code>{utils.escape_html(message.message)}</code><b>"
@@ -634,9 +635,9 @@ class CommandDispatcher:
     ):
         message = utils.censor(getattr(event, "message", event))
 
-        blacklist_chats = self._db.get(main.__name__, "blacklist_chats", [])
-        whitelist_chats = self._db.get(main.__name__, "whitelist_chats", [])
-        whitelist_modules = self._db.get(main.__name__, "whitelist_modules", [])
+        blacklist_chats = self._db.get(MAIN_DB_OWNER, "blacklist_chats", [])
+        whitelist_chats = self._db.get(MAIN_DB_OWNER, "whitelist_chats", [])
+        whitelist_modules = self._db.get(MAIN_DB_OWNER, "whitelist_modules", [])
 
         if (chat_id := utils.get_chat_id(message)) in blacklist_chats or (
             whitelist_chats and chat_id not in whitelist_chats
@@ -645,7 +646,7 @@ class CommandDispatcher:
             return True
 
         for func in self._modules.watchers:
-            bl = self._db.get(main.__name__, "disabled_watchers", {})
+            bl = self._db.get(MAIN_DB_OWNER, "disabled_watchers", {})
             modname = str(func.__self__.__class__.strings["name"])
 
             if (
@@ -694,8 +695,22 @@ class CommandDispatcher:
         message: Message,
         exception_handler: Callable,
         *args,
+        activity=None,
     ):
+        if activity:
+            command, module = activity
+            started = asyncio.get_running_loop().time()
+            self._modules.emit_activity("command_started", command=command, module=module)
         try:
             await func(message)
         except Exception as e:
+            if activity:
+                self._command_result("command_failed", started, command, module)
             await exception_handler(e, message, *args)
+        else:
+            if activity:
+                self._command_result("command_finished", started, command, module)
+
+    def _command_result(self, kind, started, command, module):
+        elapsed = asyncio.get_running_loop().time() - started
+        self._modules.emit_activity(kind, command=command, module=module, elapsed_ms=round(elapsed * 1000))

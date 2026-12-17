@@ -414,6 +414,7 @@ class Events(InlineUnit):
                 processing_done = asyncio.Event()
                 self._input_marker_events.put_nowait(processing_done)
                 try:
+                    self._allmodules.emit_activity("inline_input")
                     return await button["handler"](
                         InlineCall(
                             ChosenInlineCall(chosen_inline_query), self, unit_id
