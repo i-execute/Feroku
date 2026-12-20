@@ -3,13 +3,12 @@
 
 # (c) Dan Gazizullin, 2021-2023. This file is part of the Hikka Userbot: github.com/hikariatama/Hikka
 
+from getpass import getpass
 import string
 import sys
 
 def api_config():
     from . import main
-
-    print("Welcome to Feroku fork without backdoors!")
 
 
     while api_id := input("Enter API ID: "):
@@ -22,7 +21,7 @@ def api_config():
         print("Cancelled")
         sys.exit(0)
 
-    while api_hash := input("Enter API hash: "):
+    while api_hash := getpass("Enter API hash: "):
         if len(api_hash) == 32 and all(
             symbol in string.hexdigits for symbol in api_hash
         ):
@@ -35,7 +34,5 @@ def api_config():
         print("Cancelled")
         sys.exit(0)
 
-    import json
-
-    with main.CONFIG_PATH.open("w") as f:
-        json.dump({"api_id": int(api_id), "api_hash": api_hash}, f)
+    main.save_config_key("api_hash", api_hash)
+    main.save_config_key("api_id", int(api_id))

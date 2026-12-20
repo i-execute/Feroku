@@ -305,6 +305,10 @@ class Feroku:
     @staticmethod
     async def _terminal_input(prompt: str = "") -> str | None:
         try:
+            if prompt.lower().startswith("bot token"):
+                from getpass import getpass
+
+                return await asyncio.to_thread(getpass, prompt)
             return await asyncio.to_thread(input, prompt)
         except EOFError:
             return None
