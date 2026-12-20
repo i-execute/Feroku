@@ -25,7 +25,7 @@ class Translator(loader.Module):
         "language": "en",
         "translated_text": "<b>Translation</b>\n<blockquote>{tr_text}</blockquote>",
         "only_text_doc": "Send only the translated text",
-        "provider_doc": "Translation provider: telegram or google",
+
     }
 
     def __init__(self):
@@ -36,17 +36,11 @@ class Translator(loader.Module):
                 lambda: self.strings["only_text_doc"],
                 validator=loader.validators.Boolean(),
             ),
-            loader.ConfigValue(
-                "provider",
-                "telegram",
-                lambda: self.strings["provider_doc"],
-                validator=loader.validators.Choice(["telegram", "google"]),
-            ),
         )
 
     @loader.command()
     async def tr(self, message: Message):
-        """[language] [text] - Translate text through Telegram."""
+        """[language] [text] - Translate text or a reply via Telegram. Defaults to English."""
         args = utils.get_args_raw(message.raw_text)
         if not args:
             text = None
@@ -74,24 +68,6 @@ class Translator(loader.Module):
             source = message
 
         try:
-            if self.config["provider"] == "google":
-                from deep_translator import GoogleTranslator
-
-                translated = await utils.run_sync(
-                    GoogleTranslator(source="auto", target=language).translate,
-                    text,
-                )
-                if self.config["only_text"]:
-                    await utils.answer(message, utils.escape_html(translated))
-                else:
-                    await utils.answer(
-                        message,
-                        self.strings["translated_text"].format(
-                            tr_text=utils.escape_html(translated),
-                        ),
-                    )
-                return
-
             if reply:
                 request = functions.messages.TranslateTextRequest(
                     peer=await self._client.get_input_entity(source.peer_id),

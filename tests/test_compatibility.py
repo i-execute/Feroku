@@ -421,7 +421,7 @@ class SystemModuleTests(unittest.IsolatedAsyncioTestCase):
                 "rich_mode",
                 "tglog_level",
             },
-            Translator: {"only_text", "provider"},
+            Translator: {"only_text"},
         }
         for cls, keys in expected.items():
             self.assertTrue(keys.issubset(set(cls().config.keys())), cls.__name__)
