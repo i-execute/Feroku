@@ -25,6 +25,7 @@ from telethon.tl.types import (
     MessageReplyHeader,
 )
 
+from .._rich_text import compact_html
 from .other import _copy_tl
 from .entity import get_chat_id, FormattingEntity
 
@@ -347,6 +348,8 @@ async def answer(
         rich_message = response
 
     if rich_message is not None:
+        if isinstance(rich_message, str):
+            rich_message = compact_html(rich_message)
         for filter_name in (
             "_feroku_grep_rich",
             "_heroku_grep_rich",

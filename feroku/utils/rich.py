@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 import sys
 
 from .._compat import install_rich_compat
+from .._rich_text import compact_html
 from telethon.helpers import add_surrogate, del_surrogate, strip_text
 from telethon.tl import types
 __all__ = ['unparse', 'rich_message_to_html', 'to_text', 'to_entities', 'files', 'to_input', 'Html', 'raw', 'escape', 'Builder', 'b', 'i', 'u', 's', 'code', 'spoiler', 'mark', 'sub', 'sup', 'br', 'link', 'mention', 'emoji', 'time', 'math', 'button', 'p', 'h', 'pre', 'quote', 'details', 'li', 'ul', 'ol', 'table', 'hr', 'footer', 'media']
@@ -425,7 +426,7 @@ def to_input(rich_message, *, files=None, rtl=None, noautolink=None):
         if rtl is None:
             inner = getattr(rich_message, 'rich_message', None) or rich_message
             rtl = getattr(inner, 'rtl', None)
-    return types.InputRichMessageHTML(html=html, files=media or None, rtl=rtl or None, noautolink=noautolink or None)
+    return types.InputRichMessageHTML(html=compact_html(html), files=media or None, rtl=rtl or None, noautolink=noautolink or None)
 
 class _Flat:
 

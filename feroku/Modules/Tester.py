@@ -128,6 +128,12 @@ class Tester(loader.Module):
                 validator=loader.validators.Boolean(),
             ),
             loader.ConfigValue(
+                "rich_logs",
+                True,
+                "Send Telegram logs as Rich code blocks",
+                validator=loader.validators.Boolean(),
+            ),
+            loader.ConfigValue(
                 "rich_mode",
                 True,
                 lambda: self.strings["rich_mode_doc"],

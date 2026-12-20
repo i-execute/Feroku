@@ -7,6 +7,7 @@ import logging
 import secrets
 import typing
 
+from .._rich_text import compact_html, compact_lines
 from telethon.tl import types
 
 from .._compat import install_inline_type_compat
@@ -424,9 +425,9 @@ class InlineQuery:
     ):
         if rich_message is None:
             if html is not None:
-                rich_message = types.InputRichMessageHTML(html=html)
+                rich_message = types.InputRichMessageHTML(html=compact_html(html))
             elif markdown is not None:
-                rich_message = types.InputRichMessageMarkdown(markdown=markdown)
+                rich_message = types.InputRichMessageMarkdown(markdown=compact_lines(markdown))
             else:
                 raise ValueError("One of html, markdown or rich_message is required")
 

@@ -5,6 +5,7 @@ import re
 from telethon.errors import RPCError
 
 from . import loader, utils
+from ._rich_text import compact_html
 from .inline.types import InlineMessage
 
 logger = logging.getLogger(__name__)
@@ -36,7 +37,7 @@ def developer_text(value):
 
 
 def render(text):
-    text = text.replace("\r\n", "\n")
+    text = compact_html(text)
     text = re.sub(r"^<b>([^<>]+)</b>\n(?=<blockquote|<b>)", r"<h2>\1</h2>", text)
     return "".join(
         part if part.startswith("<pre") else part.replace("\n", "<br>")

@@ -22,6 +22,7 @@ from telethon.errors.rpcbaseerrors import ServerError, RPCError
 from telethon.errors.rpcerrorlist import FloodWaitError
 
 from . import utils
+from ._rich_text import compact_lines
 from ._compat import install_exception_compat
 from .tl_cache import CustomTelegramClient
 from .types import Module, CoreOverwriteError
@@ -251,6 +252,10 @@ class TelegramLogsHandler(logging.Handler):
         if self._logs_topic_id is not None:
             return self._logs_topic_id
 
+        cached = await utils.get_topic_id(self._mod.db, "Logs")
+        if cached:
+            self._logs_topic_id = cached
+            return cached
         topic = await utils.asset_forum_topic(
             self._mod.client,
             self._mod.db,
@@ -265,18 +270,22 @@ class TelegramLogsHandler(logging.Handler):
     async def _send_log(self, text, topic_id, *, exception=False):
         mod = self._mod
         kwargs = {"message_thread_id": topic_id, "disable_notification": not exception}
-        if mod.config["rich_mode"]:
+        if mod.config["rich_logs"]:
             source = telethon.extensions.html.parse(text)[0] if exception else text
+            block = telethon.tl.types.PageBlockPreformatted(
+                telethon.tl.types.TextPlain(compact_lines(source)),
+                "python" if exception else "",
+            )
             try:
-                return await mod.inline.bot.send_message(
+                return await mod.inline.bot.send_rich_message(
                     mod.logchat,
-                    rich_message=str(utils.pre(source, "python" if exception else None)),
+                    rich_message=telethon.tl.types.InputRichMessage([block], noautolink=True),
                     **kwargs,
                 )
             except FloodWaitError:
                 raise
-            except telethon.errors.RPCError:
-                pass
+            except RPCError as error:
+                logging.debug("Rich log rejected: %s", type(error).__name__)
         fallback = text if exception else f"<code>{utils.escape_html(text)}</code>"
         return await mod.inline.bot.send_message(mod.logchat, fallback, **kwargs)
 
@@ -301,7 +310,7 @@ class TelegramLogsHandler(logging.Handler):
                     continue
                 text = (
                     item[0].message
-                    + "\n\n<b> Full traceback:</b>\n"
+                    + "\n<b> Full traceback:</b>\n"
                     + f'<pre><code class="language-python">{item[0].full_stack}</code></pre>'
                 )
                 for chunk in utils.smart_split(
