@@ -13,7 +13,7 @@ from pathlib import Path
 
 from telethon.tl.types import Message
 
-from .. import loader, utils
+from .. import system_ui, loader, utils
 from .._compat_database import prepare_backup_database
 
 logger = logging.getLogger(__name__)
@@ -34,6 +34,9 @@ def _without_inline_bot_token(value):
 @loader.tds
 class Backup(loader.Module):
     """Create and restore Feroku backups."""
+
+    def __init__(self):
+        self.config = loader.ModuleConfig(system_ui.rich_option())
 
     strings = {
         "name": "Backup",
@@ -168,7 +171,7 @@ class Backup(loader.Module):
     @loader.command(aliases=["backupall", "backupdb", "backupmods"])
     async def backup(self, message: Message):
         """Create and send a Feroku backup."""
-        message = await utils.answer(message, "<b>Creating backup…</b>") or message
+        message = await system_ui.answer(self, message, "<b>Creating backup…</b>") or message
         try:
             backup_message, backup_topic_id = await self._send_backup(
                 self.strings["backupall_info"].format(
@@ -177,9 +180,9 @@ class Backup(loader.Module):
             )
         except Exception:
             logger.exception("Backup failed")
-            await utils.answer(message, self.strings["backup_failed"])
+            await system_ui.answer(self, message, self.strings["backup_failed"])
             return
-        await utils.answer(
+        await system_ui.answer(self,
             message,
             self.strings["backupall_sent"].format(
                 f"https://t.me/c/{self._content_channel_id}/{backup_topic_id}/"
@@ -193,7 +196,7 @@ class Backup(loader.Module):
     async def restore(self, message: Message):
         """<reply to backup> - Restore a Feroku backup."""
         if not (reply := await message.get_reply_message()) or not reply.media:
-            await utils.answer(message, self.strings["reply_to_file"])
+            await system_ui.answer(self, message, self.strings["reply_to_file"])
             return
 
         file = await reply.download_media(bytes)
@@ -215,11 +218,11 @@ class Backup(loader.Module):
             self._db.update(**decoded_text)
             self._db.save()
 
-            await utils.answer(message, self.strings["db_restored"])
+            await system_ui.answer(self, message, self.strings["db_restored"])
             await self.invoke("restart", "-f", peer=message.peer_id)
             return
 
-        status_message = await utils.answer(message, self.strings["restoring_backup"])
+        status_message = await system_ui.answer(self, message, self.strings["restoring_backup"])
         try:
             zipfile_bytes = io.BytesIO(file)
             with zipfile.ZipFile(zipfile_bytes) as zf:
@@ -243,8 +246,8 @@ class Backup(loader.Module):
                             await self._restore_modules(modzip)
         except Exception:
             logger.exception("Restore failed")
-            await utils.answer(status_message, self.strings["reply_to_file"])
+            await system_ui.answer(self, status_message, self.strings["reply_to_file"])
             return
 
-        await utils.answer(status_message, self.strings["all_restored"])
+        await system_ui.answer(self, status_message, self.strings["all_restored"])
         await self.invoke("restart", "-f", peer=message.peer_id)

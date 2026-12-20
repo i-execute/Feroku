@@ -9,13 +9,16 @@ from telethon.tl.custom import Message
 from telethon.tl.types import User
 from telethon.utils import get_display_name
 
-from .. import loader, main, utils
+from .. import system_ui, loader, main, utils
 from ..inline.types import InlineCall
 
 
 @loader.tds
 class Security(loader.Module):
     """Manage owner access and personal command prefixes."""
+
+    def __init__(self):
+        self.config = loader.ModuleConfig(system_ui.rich_option())
 
     strings = {
         "name": "Security",
@@ -177,7 +180,7 @@ class Security(loader.Module):
         return f"{role}: {name} [{self._effective_prefix(user_id)}]"
 
     async def _open(self, message: Message, callback, *args):
-        form = await self.inline.form(
+        form = await system_ui.form(self,
             self.strings["loading"],
             message=message,
             reply_markup=[
@@ -252,7 +255,7 @@ class Security(loader.Module):
                 ],
             ]
         )
-        await call.edit(
+        await system_ui.edit(self, call,
             self.strings["title"].format(
                 prefix=utils.escape_html(self._main_prefix()),
                 additional=max(0, len(owner_ids) - 1),
@@ -327,7 +330,7 @@ class Security(loader.Module):
                 },
             ]
         )
-        await call.edit(
+        await system_ui.edit(self, call,
             self.strings["detail"].format(
                 identity=self._identity(user, user_id),
                 user_id=user_id,
@@ -350,7 +353,7 @@ class Security(loader.Module):
             return
         user = await self._get_user(user_id)
         if user is None:
-            await call.edit(
+            await system_ui.edit(self, call,
                 self.strings["invalid_user"],
                 reply_markup=[
                     [
@@ -365,7 +368,7 @@ class Security(loader.Module):
             )
             return
         if getattr(user, "bot", False) or getattr(user, "deleted", False):
-            await call.edit(
+            await system_ui.edit(self, call,
                 self.strings["invalid_bot"],
                 reply_markup=[
                     [
@@ -417,7 +420,7 @@ class Security(loader.Module):
                 },
             ]
         )
-        await call.edit(
+        await system_ui.edit(self, call,
             self.strings["confirm_add"].format(
                 identity=self._identity(user, user_id),
                 user_id=user_id,
@@ -460,7 +463,7 @@ class Security(loader.Module):
         page: int = 0,
     ):
         if user_id == self.tg_id:
-            await call.edit(
+            await system_ui.edit(self, call,
                 self.strings["primary_protected"],
                 reply_markup=[
                     [
@@ -478,7 +481,7 @@ class Security(loader.Module):
             await self._show(call, page)
             return
         user = await self._get_user(user_id)
-        await call.edit(
+        await system_ui.edit(self, call,
             self.strings["confirm_remove"].format(
                 identity=self._identity(user, user_id),
                 user_id=user_id,
@@ -528,7 +531,7 @@ class Security(loader.Module):
         prefix = query.strip()
         if not self._valid_prefix(prefix):
             callback = self._add_confirm if adding else self._detail
-            await call.edit(
+            await system_ui.edit(self, call,
                 self.strings["prefix_invalid"],
                 reply_markup=[
                     [
@@ -550,7 +553,7 @@ class Security(loader.Module):
             return
         self._set_prefix(user_id, prefix)
         user = await self._get_user(user_id)
-        await call.edit(
+        await system_ui.edit(self, call,
             self.strings["prefix_updated"].format(
                 identity=self._identity(user, user_id),
                 prefix=utils.escape_html(self._effective_prefix(user_id)),
@@ -604,7 +607,7 @@ class Security(loader.Module):
             return
         target = await self._resolve_message_target(message)
         if target is None:
-            await utils.answer(message, self.strings["invalid_user"])
+            await system_ui.answer(self, message, self.strings["invalid_user"])
             return
         view = self._detail if target.id in self._owner_ids() else self._add_confirm
         await self._open(message, view, target.id)

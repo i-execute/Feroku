@@ -1,0 +1,64 @@
+import logging
+import re
+
+from telethon.errors import RPCError
+
+from . import loader, utils
+from .inline.types import InlineMessage
+
+logger = logging.getLogger(__name__)
+
+
+def rich_option():
+    return loader.ConfigValue(
+        "rich_mode",
+        True,
+        "Use Rich messages. Disable to display standard HTML.",
+        validator=loader.validators.Boolean(),
+    )
+
+
+def render(text):
+    text = text.replace("\r\n", "\n")
+    return "".join(
+        part if part.startswith("<pre") else part.replace("\n", "<br>")
+        for part in re.split(r"(<pre\b[^>]*>.*?</pre>)", text, flags=re.S)
+    )
+
+
+async def edit(module, call, text=None, reply_markup=None, **kwargs):
+    if module.config["rich_mode"] and isinstance(call, InlineMessage) and text:
+        try:
+            return await call.edit(rich_html=render(text), reply_markup=reply_markup, **kwargs)
+        except RPCError:
+            logger.debug("Rich edit rejected", exc_info=True)
+    return await call.edit(text, reply_markup=reply_markup, **kwargs)
+
+
+async def form(module, text, message, reply_markup=None, **kwargs):
+    media = any(kwargs.get(k) for k in ("photo", "file", "gif", "audio", "video", "location"))
+    if module.config["rich_mode"] and not media:
+        try:
+            result = await module.inline.form(
+                text, message, reply_markup=reply_markup, rich_message=render(text), **kwargs
+            )
+            if result:
+                return result
+        except RPCError:
+            logger.debug("Rich form rejected", exc_info=True)
+    return await module.inline.form(text, message, reply_markup=reply_markup, **kwargs)
+
+
+async def answer(module, message, response="", *, rich_message=None, **kwargs):
+    if isinstance(message, InlineMessage) and isinstance(response, str):
+        return await edit(module, message, rich_message or response, **kwargs)
+    if module.config["rich_mode"] and isinstance(response, str) and not kwargs.get("file"):
+        try:
+            result = await utils.answer_with_media_fallback(
+                message, response, rich_message=rich_message or render(response), **kwargs
+            )
+            if result:
+                return result
+        except RPCError:
+            logger.debug("Rich reply rejected", exc_info=True)
+    return await utils.answer(message, response, **kwargs)

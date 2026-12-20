@@ -13,7 +13,7 @@ from math import ceil
 from telethon.tl.types import Message
 from telethon.extensions import html
 
-from .. import loader, utils
+from .. import system_ui, loader, utils
 from ..inline.types import InlineCall
 from ..types import FerokuReplyMarkup
 
@@ -93,6 +93,7 @@ class Config(loader.Module):
 
     def __init__(self):
         self.config = loader.ModuleConfig(
+            system_ui.rich_option(),
             loader.ConfigValue(
                 "cfg_emoji",
                 "→",
@@ -223,7 +224,7 @@ class Config(loader.Module):
         try:
             self.lookup(mod).config[option] = query
         except loader.validators.ValidationError as e:
-            await call.edit(
+            await system_ui.edit(self, call,
                 self.strings["validation_error"].format(e.args[0]),
                 reply_markup={
                     "text": self.strings["try_again"],
@@ -233,7 +234,7 @@ class Config(loader.Module):
             )
             return
 
-        await call.edit(
+        await system_ui.edit(self, call,
             self.strings[
                 "option_saved" if isinstance(obj_type, bool) else "option_saved_lib"
             ].format(
@@ -270,7 +271,7 @@ class Config(loader.Module):
         mod_instance = self.lookup(mod)
         mod_instance.config[option] = mod_instance.config.getdef(option)
 
-        await call.edit(
+        await system_ui.edit(self, call,
             self.strings[
                 "option_reset" if isinstance(obj_type, bool) else "option_reset_lib"
             ].format(
@@ -307,7 +308,7 @@ class Config(loader.Module):
         try:
             self.lookup(mod).config[option] = value
         except loader.validators.ValidationError as e:
-            await call.edit(
+            await system_ui.edit(self, call,
                 self.strings["validation_error"].format(e.args[0]),
                 reply_markup={
                     "text": self.strings["try_again"],
@@ -320,7 +321,7 @@ class Config(loader.Module):
         validator = self.lookup(mod).config._config[option].validator
         doc = utils.escape_html(validator.doc)
 
-        await call.edit(
+        await system_ui.edit(self, call,
             self.strings[
                 (
                     "configuring_option"
@@ -428,7 +429,7 @@ class Config(loader.Module):
 
             self.lookup(mod).config[option] = self.lookup(mod).config[option] + query
         except loader.validators.ValidationError as e:
-            await call.edit(
+            await system_ui.edit(self, call,
                 self.strings["validation_error"].format(e.args[0]),
                 reply_markup={
                     "text": self.strings["try_again"],
@@ -438,7 +439,7 @@ class Config(loader.Module):
             )
             return
 
-        await call.edit(
+        await system_ui.edit(self, call,
             self.strings[
                 "option_saved" if isinstance(obj_type, bool) else "option_saved_lib"
             ].format(
@@ -498,7 +499,7 @@ class Config(loader.Module):
                     " target list"
                 )
         except loader.validators.ValidationError as e:
-            await call.edit(
+            await system_ui.edit(self, call,
                 self.strings["validation_error"].format(e.args[0]),
                 reply_markup={
                     "text": self.strings["try_again"],
@@ -508,7 +509,7 @@ class Config(loader.Module):
             )
             return
 
-        await call.edit(
+        await system_ui.edit(self, call,
             self.strings[
                 "option_saved" if isinstance(obj_type, bool) else "option_saved_lib"
             ].format(
@@ -616,7 +617,7 @@ class Config(loader.Module):
         try:
             self.lookup(mod).config[option] = value
         except loader.validators.ValidationError as e:
-            await call.edit(
+            await system_ui.edit(self, call,
                 self.strings["validation_error"].format(e.args[0]),
                 reply_markup={
                     "text": self.strings["try_again"],
@@ -626,7 +627,7 @@ class Config(loader.Module):
             )
             return
 
-        await call.edit(
+        await system_ui.edit(self, call,
             self.strings[
                 "option_saved" if isinstance(obj_type, bool) else "option_saved_lib"
             ].format(
@@ -670,7 +671,7 @@ class Config(loader.Module):
 
             self.lookup(mod).config.reload()
         except loader.validators.ValidationError as e:
-            await call.edit(
+            await system_ui.edit(self, call,
                 self.strings["validation_error"].format(e.args[0]),
                 reply_markup={
                     "text": self.strings["try_again"],
@@ -924,7 +925,7 @@ class Config(loader.Module):
             )
             match validator.internal_id:
                 case "Boolean":
-                    await call.edit(
+                    await system_ui.edit(self, call,
                         text,
                         reply_markup=additonal_button_row
                         + self._put_pagination_before_nav(
@@ -934,7 +935,7 @@ class Config(loader.Module):
                     )
                     return
                 case "Series":
-                    await call.edit(
+                    await system_ui.edit(self, call,
                         text,
                         reply_markup=additonal_button_row
                         + self._put_pagination_before_nav(
@@ -946,7 +947,7 @@ class Config(loader.Module):
                     )
                     return
                 case "Choice":
-                    await call.edit(
+                    await system_ui.edit(self, call,
                         text,
                         reply_markup=additonal_button_row
                         + self._put_pagination_before_nav(
@@ -958,7 +959,7 @@ class Config(loader.Module):
                     )
                     return
                 case "MultiChoice":
-                    await call.edit(
+                    await system_ui.edit(self, call,
                         text,
                         reply_markup=additonal_button_row
                         + self._put_pagination_before_nav(
@@ -990,7 +991,7 @@ class Config(loader.Module):
             ),
         )
 
-        await call.edit(
+        await system_ui.edit(self, call,
             text,
             reply_markup=additonal_button_row
             + [
@@ -1110,7 +1111,7 @@ class Config(loader.Module):
                 ),
             )
 
-            return await call.edit(
+            return await system_ui.edit(self, call,
                 cat_text,
                 reply_markup=list(
                     utils.chunks(
@@ -1169,7 +1170,7 @@ class Config(loader.Module):
                 ),
             )
 
-            return await call.edit(
+            return await system_ui.edit(self, call,
                 text,
                 reply_markup=list(
                     utils.chunks(
@@ -1267,7 +1268,7 @@ class Config(loader.Module):
             functools.partial(self.inline__configure_page, mod=mod, obj_type=obj_type),
         )
 
-        await call.edit(
+        await system_ui.edit(self, call,
             text,
             reply_markup=list(utils.chunks(btns, 2))
             + pagination
@@ -1363,7 +1364,7 @@ class Config(loader.Module):
             for folder_name in sorted(all_folders.keys())
         ]
 
-        await utils.answer(
+        await system_ui.answer(self,
             call,
             f"{self.config['cfg_emoji']} {self.strings['choose_core']}",
             reply_markup=[
@@ -1419,7 +1420,7 @@ class Config(loader.Module):
         form_kwargs = dict(draft.kwargs)
         form_kwargs.pop("inline_message_id", None)
 
-        await self.inline.form(
+        await system_ui.form(self,
             draft.text,
             message=message,
             reply_markup=draft.reply_markup,
@@ -1466,7 +1467,7 @@ class Config(loader.Module):
                     f" <b>{utils.escape_html(mod_name)}</b>"
                 )
 
-        await call.edit(
+        await system_ui.edit(self, call,
             self.strings["configuring_folder"].format(
                 utils.escape_html(folder),
                 (
@@ -1554,7 +1555,7 @@ class Config(loader.Module):
             ]
         ]
 
-        await call.edit(
+        await system_ui.edit(self, call,
             self.strings[
                 "configure" if isinstance(obj_type, bool) else "configure_lib"
             ],
@@ -1640,13 +1641,13 @@ class Config(loader.Module):
 
         for option, value in [first_update]:
             if option not in instance.config:
-                await utils.answer(message, self.strings["no_option"])
+                await system_ui.answer(self, message, self.strings["no_option"])
                 return
 
             try:
                 instance.config[option] = value
             except loader.validators.ValidationError as e:
-                await utils.answer(
+                await system_ui.answer(self,
                     message, self.strings["validation_error"].format(e.args[0])
                 )
                 return
@@ -1656,18 +1657,18 @@ class Config(loader.Module):
         for part in parts:
             update = self._parse_config_update(instance, part)
             if update is None:
-                await utils.answer(message, self.strings["args"])
+                await system_ui.answer(self, message, self.strings["args"])
                 return
 
             option, value = update
             if option not in instance.config:
-                await utils.answer(message, self.strings["no_option"])
+                await system_ui.answer(self, message, self.strings["no_option"])
                 return
 
             try:
                 instance.config[option] = value
             except loader.validators.ValidationError as e:
-                await utils.answer(
+                await system_ui.answer(self,
                     message, self.strings["validation_error"].format(e.args[0])
                 )
                 return
@@ -1686,7 +1687,7 @@ class Config(loader.Module):
                 ].format(utils.escape_html(option), utils.escape_html(mod), value)
             )
 
-        await utils.answer(message, "\n".join(lines))
+        await system_ui.answer(self, message, "\n".join(lines))
 
     async def _configcmd_impl(self, message: Message):
         raw = utils.get_args_raw(message).strip()

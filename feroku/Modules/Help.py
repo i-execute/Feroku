@@ -12,7 +12,7 @@ import re
 from telethon.tl.types import Message
 from telethon.types import InputMediaWebPage
 
-from .. import loader, utils
+from .. import system_ui, loader, utils
 
 logger = logging.getLogger(__name__)
 
@@ -108,7 +108,7 @@ class Help(loader.Module):
             ),
             loader.ConfigValue(
                 "rich_mode",
-                False,
+                True,
                 lambda: self.strings["rich_mode_doc"],
                 validator=loader.validators.Boolean(),
             ),
@@ -193,7 +193,7 @@ class Help(loader.Module):
             )
 
         if isinstance(self.lookup(args), loader.Library):
-            return await utils.answer(message, self.strings["help_lib"].format(name))
+            return await system_ui.answer(self, message, self.strings["help_lib"].format(name))
 
         commands = {
             name: func
@@ -336,7 +336,7 @@ class Help(loader.Module):
         """<modules> - Toggle modules in the main help list."""
         modules = utils.get_args(message)
         if not modules:
-            await utils.answer(message, self.strings["no_mod"])
+            await system_ui.answer(self, message, self.strings["no_mod"])
             return
 
         currently_hidden = list(self.get("hide", []))
@@ -354,7 +354,7 @@ class Help(loader.Module):
                 currently_hidden.append(class_name)
                 hidden.append(class_name)
         self.set("hide", currently_hidden)
-        await utils.answer(
+        await system_ui.answer(self,
             message,
             self.strings["hidden_shown"].format(
                 hidden=utils.escape_html(", ".join(hidden) or "none"),

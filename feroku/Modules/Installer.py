@@ -25,7 +25,7 @@ from telethon.tl.custom import Message
 from telethon.tl.types import InputMediaWebPage
 from telethon.errors.rpcerrorlist import MediaCaptionTooLongError
 
-from .. import loader, main, utils
+from .. import system_ui, loader, main, utils
 from .._compat import is_project_import, match_legacy_minimum
 from ..inline.types import InlineCall
 from ..types import CoreOverwriteError, CoreUnloadError
@@ -114,7 +114,7 @@ class Installer(loader.Module):
             ),
             loader.ConfigValue(
                 "rich_mode",
-                False,
+                True,
                 lambda: self.strings["rich_mode_doc"],
                 validator=loader.validators.Boolean(),
             ),
@@ -321,7 +321,7 @@ class Installer(loader.Module):
 
     async def _inline__repositories(self, call: InlineCall, page: int = 0):
         text, markup = self._repositories_markup(page)
-        await call.edit(text, reply_markup=markup)
+        await system_ui.edit(self, call, text, reply_markup=markup)
 
     def _modules_markup(
         self,
@@ -415,7 +415,7 @@ class Installer(loader.Module):
             modules = await self._get_repo_modules(repo, force=force)
         except Exception as error:
             logger.warning("Failed to fetch full.txt from %s: %s", repo, error)
-            await call.edit(
+            await system_ui.edit(self, call,
                 self.strings["repository_failed"].format(
                     utils.escape_html(self._repo_label(repo))
                 ),
@@ -433,7 +433,7 @@ class Installer(loader.Module):
             return
 
         text, markup = self._modules_markup(repo, modules, page)
-        await call.edit(text, reply_markup=markup)
+        await system_ui.edit(self, call, text, reply_markup=markup)
 
     async def _inline__confirm_module(
         self,
@@ -443,7 +443,7 @@ class Installer(loader.Module):
         url: str,
         page: int,
     ):
-        await call.edit(
+        await system_ui.edit(self, call,
             self.strings["install_module_confirm"].format(utils.escape_html(name)),
             reply_markup=[
                 [
@@ -469,12 +469,12 @@ class Installer(loader.Module):
         name: str,
         url: str,
     ):
-        await call.edit(self.strings["installing"].format(utils.escape_html(name)))
+        await system_ui.edit(self, call, self.strings["installing"].format(utils.escape_html(name)))
         try:
             source = await self._download_text(url)
         except Exception as error:
             logger.warning("Failed to download module from %s: %s", url, error)
-            await call.edit(self.strings["no_module"])
+            await system_ui.edit(self, call, self.strings["no_module"])
             return
         await self.load_module(source, call, origin=url, save_fs=True)
 
@@ -483,10 +483,10 @@ class Installer(loader.Module):
             modules = await self._get_repo_modules(repo, force=True)
         except Exception as error:
             logger.warning("Failed to fetch full.txt from %s: %s", repo, error)
-            await call.edit(self.strings["no_module"])
+            await system_ui.edit(self, call, self.strings["no_module"])
             return
 
-        await call.edit(self.strings["dlmall_start"].format(self._repo_label(repo)))
+        await system_ui.edit(self, call, self.strings["dlmall_start"].format(self._repo_label(repo)))
         failed = []
         for module in modules:
             try:
@@ -522,7 +522,7 @@ class Installer(loader.Module):
             )
         else:
             text = self.strings["dlmall_done"].format(installed)
-        await call.edit(
+        await system_ui.edit(self, call,
             text,
             reply_markup=[
                 [
@@ -543,10 +543,10 @@ class Installer(loader.Module):
 
         if not args:
             if not repositories:
-                await utils.answer(message, self.strings["dlmall_no_repo"])
+                await system_ui.answer(self, message, self.strings["dlmall_no_repo"])
                 return
             text, markup = self._repositories_markup(0)
-            await self.inline.form(
+            await system_ui.form(self,
                 text,
                 message=message,
                 reply_markup=markup,
@@ -557,9 +557,9 @@ class Installer(loader.Module):
         if self._looks_like_url(args):
             url = utils.normalize_git_url(args)
             if not utils.check_url(url):
-                await utils.answer(message, self.strings["no_module"])
+                await system_ui.answer(self, message, self.strings["no_module"])
                 return
-            await utils.answer(
+            await system_ui.answer(self,
                 message,
                 self.strings["installing"].format(utils.escape_html(url)),
             )
@@ -567,7 +567,7 @@ class Installer(loader.Module):
                 source = await self._download_text(url)
             except Exception as error:
                 logger.warning("Failed to download module from %s: %s", url, error)
-                await utils.answer(message, self.strings["no_module"])
+                await system_ui.answer(self, message, self.strings["no_module"])
                 return
             await self.load_module(source, message, origin=url, save_fs=True)
             return
@@ -585,7 +585,7 @@ class Installer(loader.Module):
             )
             if not module:
                 continue
-            await utils.answer(
+            await system_ui.answer(self,
                 message,
                 self.strings["installing"].format(
                     utils.escape_html(module["name"])
@@ -599,7 +599,7 @@ class Installer(loader.Module):
                     module["url"],
                     error,
                 )
-                await utils.answer(message, self.strings["no_module"])
+                await system_ui.answer(self, message, self.strings["no_module"])
                 return
             await self.load_module(
                 source,
@@ -609,7 +609,7 @@ class Installer(loader.Module):
             )
             return
 
-        await utils.answer(message, self.strings["no_module"])
+        await system_ui.answer(self, message, self.strings["no_module"])
 
     @loader.command(aliases=["loadmod"])
     async def lm(self, message: Message):
@@ -617,17 +617,17 @@ class Installer(loader.Module):
         msg = message if message.file else (await message.get_reply_message())
 
         if msg is None or msg.media is None:
-            await utils.answer(message, self.strings["provide_module"])
+            await system_ui.answer(self, message, self.strings["provide_module"])
             return
 
-        await utils.answer(message, self.strings["loading_module_via_file"])
+        await system_ui.answer(self, message, self.strings["loading_module_via_file"])
 
         doc = await msg.download_media(bytes)
 
         try:
             doc = doc.decode()
         except UnicodeDecodeError:
-            await utils.answer(message, self.strings["bad_unicode"])
+            await system_ui.answer(self, message, self.strings["bad_unicode"])
             return
 
         await self.load_module(doc, message, save_fs=True)
@@ -688,7 +688,7 @@ class Installer(loader.Module):
                 module_label,
             )
             if isinstance(message, Message):
-                await utils.answer(message, self.strings["ffmpeg_required"])
+                await system_ui.answer(self, message, self.strings["ffmpeg_required"])
             return False
 
         if (
@@ -700,7 +700,7 @@ class Installer(loader.Module):
                 module_label,
             )
             if isinstance(message, Message):
-                await utils.answer(message, self.strings["inline_init_failed"])
+                await system_ui.answer(self, message, self.strings["inline_init_failed"])
             return False
 
         minimum = re.search(
@@ -717,7 +717,7 @@ class Installer(loader.Module):
                     ".".join(map(str, main.__version__)),
                 )
                 if isinstance(message, Message):
-                    await utils.answer(
+                    await system_ui.answer(self,
                         message, self.strings["version_incompatible"].format(ver)
                     )
                 return False
@@ -764,7 +764,7 @@ class Installer(loader.Module):
             if not message:
                 return
 
-            await utils.answer(
+            await system_ui.answer(self,
                 message,
                 self.strings[f"overwrite_{e.type}"].format(
                     *(
@@ -810,13 +810,13 @@ class Installer(loader.Module):
                     if _raise_install_errors:
                         raise ModuleInstallError(str(e)) from e
                     if message is not None:
-                        await utils.answer(
+                        await system_ui.answer(self,
                             message,
                             self.strings["requirements_failed"],
                         )
                     return False
                 if message is not None:
-                    await utils.answer(
+                    await system_ui.answer(self,
                         message,
                         self.strings["installing_dependency"].format(
                             utils.escape_html(requirement)
@@ -826,7 +826,7 @@ class Installer(loader.Module):
                     if _raise_install_errors:
                         raise ModuleInstallError(requirement) from e
                     if message is not None:
-                        await utils.answer(
+                        await system_ui.answer(self,
                             message,
                             self.strings["requirements_failed"],
                         )
@@ -861,7 +861,7 @@ class Installer(loader.Module):
 
                 if message:
                     if isinstance(e, loader.LoadError):
-                        await utils.answer(
+                        await system_ui.answer(self,
                             message,
                             self.strings["module_error"].format(
                                 utils.escape_html(str(e))
@@ -874,7 +874,7 @@ class Installer(loader.Module):
             logger.exception("Loading external module failed due to %s", e)
 
             if message is not None:
-                await utils.answer(message, self.strings["load_failed"])
+                await system_ui.answer(self, message, self.strings["load_failed"])
 
             return False
 
@@ -915,7 +915,7 @@ class Installer(loader.Module):
 
                 if message:
                     if isinstance(e, loader.LoadError):
-                        await utils.answer(
+                        await system_ui.answer(self,
                             message,
                             self.strings["module_error"].format(
                                 utils.escape_html(str(e))
@@ -940,7 +940,7 @@ class Installer(loader.Module):
                 )
 
                 if message:
-                    await utils.answer(
+                    await system_ui.answer(self,
                         message,
                         self.strings["module_error"].format(
                             utils.escape_html(str(e))
@@ -954,7 +954,7 @@ class Installer(loader.Module):
                     e,
                 )
                 if message:
-                    await utils.answer(
+                    await system_ui.answer(self,
                         message,
                         self.strings["module_suspended"].format(
                             utils.escape_html(str(e))
@@ -965,7 +965,7 @@ class Installer(loader.Module):
             logger.exception("Module threw because of %s", e)
 
             if message is not None:
-                await utils.answer(message, self.strings["load_failed"])
+                await system_ui.answer(self, message, self.strings["load_failed"])
 
             return False
 
@@ -1167,22 +1167,22 @@ class Installer(loader.Module):
         name = (utils.get_args_raw(message) or "").strip()
         instance = self.lookup(name) if name else None
         if not instance or instance not in self.allmodules.modules or self._is_core_module(instance):
-            await utils.answer(message, "<b>Specify an installed external module.</b>")
+            await system_ui.answer(self, message, "<b>Specify an installed external module.</b>")
             return
         try:
             await self.allmodules.reload_local(instance)
         except Exception:
             logger.exception("Local reload failed")
-            await utils.answer(message, "<b>Reload failed.</b> Local source retained.")
+            await system_ui.answer(self, message, "<b>Reload failed.</b> Local source retained.")
             return
-        await utils.answer(message, f"<b>Reloaded</b> <code>{utils.escape_html(name)}</code>")
+        await system_ui.answer(self, message, f"<b>Reloaded</b> <code>{utils.escape_html(name)}</code>")
 
     @loader.command(aliases=["unloadmod"])
     async def ulm(self, message: Message):
         """<module> - Unload external modules by name."""
         raw_args = utils.get_args_raw(message)
         if not raw_args:
-            await utils.answer(message, self.strings["no_class"])
+            await system_ui.answer(self, message, self.strings["no_class"])
             return
 
         args = raw_args.strip()
@@ -1195,7 +1195,7 @@ class Installer(loader.Module):
             )[0]:
                 suggestions = self._get_unload_suggestions(modules[0])
                 if suggestions:
-                    await self.inline.form(
+                    await system_ui.form(self,
                         self.strings["unload_suggestions"].format(
                             utils.escape_html(modules[0])
                         ),
@@ -1223,9 +1223,9 @@ class Installer(loader.Module):
                     return
 
         if not modules:
-            await utils.answer(message, self.strings["no_class"])
+            await system_ui.answer(self, message, self.strings["no_class"])
             return
-        await self.inline.form(
+        await system_ui.form(self,
             message=message,
             text=self._unload_prompt(modules),
             reply_markup=self._unload_rows(modules),
@@ -1247,11 +1247,11 @@ class Installer(loader.Module):
         ] + [[{"text": "Cancel", "action": "close"}]]
 
     async def _finish_unload(self, call: InlineCall, modules, clear):
-        await call.edit("<b>Started unloading</b>", reply_markup=[])
+        await system_ui.edit(self, call, "<b>Started unloading</b>", reply_markup=[])
         results = []
         for module in modules:
             results.append(await self.unload_module(module, force=clear))
-        await call.edit("\n".join(results), reply_markup=[])
+        await system_ui.edit(self, call, "\n".join(results), reply_markup=[])
 
     def _get_unload_suggestions(
         self,
@@ -1300,7 +1300,7 @@ class Installer(loader.Module):
         call: InlineCall,
         module: str,
     ):
-        await call.edit(self._unload_prompt([module]), reply_markup=self._unload_rows([module]))
+        await system_ui.edit(self, call, self._unload_prompt([module]), reply_markup=self._unload_rows([module]))
 
     def _find_failed_module(self, module: str) -> tuple[set[str], list[Path]]:
         def normalize(name: str) -> str:
@@ -1387,7 +1387,7 @@ class Installer(loader.Module):
     @loader.command()
     async def nuke(self, message: Message):
         """Remove the Feroku installation after confirmation."""
-        await self.inline.form(
+        await system_ui.form(self,
             self.strings["confirm_nuke"],
             message,
             reply_markup=[
@@ -1404,7 +1404,7 @@ class Installer(loader.Module):
         )
 
     async def _inline__nuke(self, call: InlineCall):
-        await utils.answer(call, self.strings["nuking"])
+        await system_ui.answer(self, call, self.strings["nuking"])
         await asyncio.sleep(1)
         subprocess.Popen(
             ["bash", str(Path(__file__).resolve().parent.parent.parent / "Storage" / "Nuke.sh")],
@@ -1483,10 +1483,10 @@ class Installer(loader.Module):
     async def ml(self, message: Message):
         """<module> - Send a module as a Python file."""
         if not (args := utils.get_args_raw(message)):
-            await utils.answer(message, self.strings["args"])
+            await system_ui.answer(self, message, self.strings["args"])
             return
 
-        await utils.answer(message, self.strings["ml_load_module"])
+        await system_ui.answer(self, message, self.strings["ml_load_module"])
 
         exact = True
         if not (
@@ -1525,7 +1525,7 @@ class Installer(loader.Module):
                     None,
                 )
             ):
-                await utils.answer(message, self.strings["404"])
+                await system_ui.answer(self, message, self.strings["404"])
                 return
 
             exact = False
@@ -1534,7 +1534,7 @@ class Installer(loader.Module):
             module = self.lookup(class_name)
             sys_module = inspect.getmodule(module)
         except Exception:
-            await utils.answer(message, self.strings["404"])
+            await system_ui.answer(self, message, self.strings["404"])
             return
 
         module_data = sys_module.__loader__.data
@@ -1550,7 +1550,7 @@ class Installer(loader.Module):
         if any(
             line.replace(" ", "") == "#scope:no_ml" for line in module_doc.splitlines()
         ):
-            await utils.answer(
+            await system_ui.answer(self,
                 message,
                 self.strings["no_ml"].format(utils.escape_html(class_name)),
             )
@@ -1577,7 +1577,7 @@ class Installer(loader.Module):
         file.name = f"{class_name}.py"
         file.seek(0)
 
-        await utils.answer(
+        await system_ui.answer(self,
             message,
             text,
             file=file,

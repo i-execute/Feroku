@@ -5,7 +5,7 @@
 
 from telethon.tl.types import Message
 
-from .. import loader, main, utils
+from .. import system_ui, loader, main, utils
 
 @loader.tds
 class Settings(loader.Module):
@@ -53,7 +53,7 @@ class Settings(loader.Module):
             ),
             loader.ConfigValue(
                 "rich_mode",
-                False,
+                True,
                 lambda: self.strings["rich_mode_doc"],
                 validator=loader.validators.Boolean(),
             ),
@@ -70,7 +70,7 @@ class Settings(loader.Module):
         """Show all current aliases."""
         aliases = self.get("aliases", {})
         if not isinstance(aliases, dict) or not aliases:
-            await utils.answer(message, self.strings["aliases_empty"])
+            await system_ui.answer(self, message, self.strings["aliases_empty"])
             return
 
         prefix = utils.escape_html(self.get_prefix())
@@ -88,7 +88,7 @@ class Settings(loader.Module):
             if isinstance(alias, str) and isinstance(command, str)
         ]
         if not lines:
-            await utils.answer(message, self.strings["aliases_empty"])
+            await system_ui.answer(self, message, self.strings["aliases_empty"])
             return
 
         if self.config["rich_mode"]:
@@ -103,7 +103,7 @@ class Settings(loader.Module):
             )
             return
 
-        await utils.answer(
+        await system_ui.answer(self,
             message,
             self.strings["aliases_list"].format(
                 count=len(lines),
@@ -115,12 +115,12 @@ class Settings(loader.Module):
     async def prefix(self, message: Message):
         """<prefix> - Set the primary owner's command prefix."""
         if message.sender_id != self.tg_id:
-            await utils.answer(message, self.strings["primary_owner_only"])
+            await system_ui.answer(self, message, self.strings["primary_owner_only"])
             return
 
         args = utils.get_args(message)
         if not args:
-            await utils.answer(message, self.strings["what_prefix"])
+            await system_ui.answer(self, message, self.strings["what_prefix"])
             return
 
         prefix = args[0]
@@ -133,13 +133,13 @@ class Settings(loader.Module):
                 and not self.config["allow_nonstandart_prefixes"]
             )
         ):
-            await utils.answer(message, self.strings["prefix_incorrect"])
+            await system_ui.answer(self, message, self.strings["prefix_incorrect"])
             return
 
         oldprefix = utils.escape_html(self.get_prefix())
         self._db.set(main.__name__, "command_prefix", prefix)
         self._client.command_prefix = prefix
-        await utils.answer(
+        await system_ui.answer(self,
             message,
             self.strings["prefix_set"].format(
                 newprefix=utils.escape_html(prefix),
@@ -148,11 +148,25 @@ class Settings(loader.Module):
         )
 
     @loader.command()
+    async def rich(self, message: Message):
+        """[on|off] - Toggle Rich messages for all system modules."""
+        arg = (utils.get_args_raw(message) or "").strip().lower()
+        if arg not in ("", "on", "off"):
+            await system_ui.answer(self, message, "<code>rich [on|off]</code>")
+            return
+        enabled = arg == "on" if arg else not self.config["rich_mode"]
+        for module in self.allmodules.modules:
+            if module.__origin__.startswith("<core") and "rich_mode" in getattr(module, "config", {}):
+                module.config["rich_mode"] = enabled
+                module.pointer("__config__", {})["rich_mode"] = enabled
+        await system_ui.answer(self, message, "<b>Rich mode</b> " + ("on" if enabled else "off"))
+
+    @loader.command()
     async def addalias(self, message: Message):
         """<alias> <command> - Add one or more command aliases."""
         args_raw = utils.get_args_raw(message)
         if not args_raw:
-            await utils.answer(message, self.strings["alias_args"])
+            await system_ui.answer(self, message, self.strings["alias_args"])
             return
 
         import keyword
@@ -216,7 +230,7 @@ class Settings(loader.Module):
             if line_idx == 0:
                 parsed = parse_alias_line(line)
                 if not parsed:
-                    await utils.answer(message, self.strings["alias_args"])
+                    await system_ui.answer(self, message, self.strings["alias_args"])
                     return
                 aliases, command = parsed
                 command_parts = command.split(maxsplit=1)
@@ -224,7 +238,7 @@ class Settings(loader.Module):
                 rest = command_parts[1] if len(command_parts) > 1 else None
 
                 if cmd not in self.allmodules.commands:
-                    await utils.answer(
+                    await system_ui.answer(self,
                         message,
                         self.strings["no_command"].format(utils.escape_html(cmd)),
                     )
@@ -244,7 +258,7 @@ class Settings(loader.Module):
                         alias_lines[-1] = (aliases, cmd, new_rest)
 
         if not alias_lines:
-            await utils.answer(message, self.strings["alias_args"])
+            await system_ui.answer(self, message, self.strings["alias_args"])
             return
 
         added_lines = []
@@ -276,7 +290,7 @@ class Settings(loader.Module):
                     continue
 
                 if not self.allmodules.add_alias(alias, cmd, rest):
-                    await utils.answer(
+                    await system_ui.answer(self,
                         message,
                         self.strings["no_command"].format(utils.escape_html(cmd)),
                     )
@@ -291,11 +305,11 @@ class Settings(loader.Module):
 
         if added_lines:
             if not self.set("aliases", stored_aliases):
-                await utils.answer(message, self.strings["aliases_save_failed"])
+                await system_ui.answer(self, message, self.strings["aliases_save_failed"])
                 return
 
         if len(added_lines) == 1 and len(added_lines[0][0]) == 1 and not skipped_lines:
-            await utils.answer(
+            await system_ui.answer(self,
                 message,
                 self.strings["alias_created"].format(
                     utils.escape_html(added_lines[0][0][0])
@@ -322,7 +336,7 @@ class Settings(loader.Module):
 
         response.extend(skipped_lines)
 
-        await utils.answer(message, "\n\n".join(response))
+        await system_ui.answer(self, message, "\n\n".join(response))
 
     @loader.command()
     async def delalias(self, message: Message):
@@ -330,15 +344,15 @@ class Settings(loader.Module):
         args_raw = utils.get_args_raw(message)
 
         if not args_raw:
-            await utils.answer(message, self.strings["delalias_args"])
+            await system_ui.answer(self, message, self.strings["delalias_args"])
             return
 
         if args_raw.strip() in {"-c", "--clear"}:
             self.allmodules.aliases.clear()
             if not self.set("aliases", {}):
-                await utils.answer(message, self.strings["aliases_save_failed"])
+                await system_ui.answer(self, message, self.strings["aliases_save_failed"])
                 return
-            await utils.answer(message, self.strings["aliases_cleared"])
+            await system_ui.answer(self, message, self.strings["aliases_cleared"])
             return
 
         aliases = []
@@ -351,7 +365,7 @@ class Settings(loader.Module):
                     seen_aliases.add(alias)
 
         if not aliases:
-            await utils.answer(message, self.strings["delalias_args"])
+            await system_ui.answer(self, message, self.strings["delalias_args"])
             return
 
         current = self.get("aliases", {})
@@ -368,11 +382,11 @@ class Settings(loader.Module):
 
         if removed_aliases:
             if not self.set("aliases", current):
-                await utils.answer(message, self.strings["aliases_save_failed"])
+                await system_ui.answer(self, message, self.strings["aliases_save_failed"])
                 return
 
         if len(removed_aliases) == 1 and not missed_aliases:
-            await utils.answer(
+            await system_ui.answer(self,
                 message,
                 self.strings["alias_removed"].format(
                     utils.escape_html(removed_aliases[0])
@@ -394,7 +408,7 @@ class Settings(loader.Module):
             for alias in missed_aliases
         )
 
-        await utils.answer(
+        await system_ui.answer(self,
             message,
             "\n\n".join(response),
         )

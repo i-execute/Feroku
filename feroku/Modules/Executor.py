@@ -19,7 +19,7 @@ from telethon.errors.rpcerrorlist import MessageIdInvalidError, MessageNotModifi
 from telethon.tl.types import Message
 from meval import meval
 
-from .. import loader, main, utils
+from .. import system_ui, loader, main, utils
 
 logger = logging.getLogger(__name__)
 
@@ -124,7 +124,7 @@ class MessageEditor:
 
         with contextlib.suppress(MessageNotModifiedError):
             try:
-                self.message = await utils.answer(self.message, text)
+                self.message = await system_ui.answer(self.module, self.message, text)
             except Exception as e:
                 logger.error(e)
 
@@ -243,7 +243,7 @@ class InlineSudoEditor:
         async with self._edit_lock:
             if self.form is not None:
                 with contextlib.suppress(Exception):
-                    await self.form.edit(
+                    await system_ui.edit(self.module, self.form,
                         self.render_text(),
                         reply_markup=self.get_reply_markup(),
                     )
@@ -296,7 +296,7 @@ class SudoMessageEditor(MessageEditor):
                 editor.start_time = self.start_time
                 editor.update_process(self.process)
                 editor.observe_password_prompt()
-                form = await self.module.inline.form(
+                form = await system_ui.form(self.module,
                     message=self.message,
                     text=editor.render_text(),
                     reply_markup=editor.get_reply_markup(),
@@ -307,6 +307,7 @@ class SudoMessageEditor(MessageEditor):
                     if self.process.stdin and not self.process.stdin.is_closing():
                         self.process.stdin.close()
                     return
+                editor.module = self.module
                 editor.form = form
                 self.inline_editor = editor
                 self.module._bind_process_message(self.process.pid, form)
@@ -434,6 +435,7 @@ class Executor(loader.Module):
 
     def __init__(self):
         self.config = loader.ModuleConfig(
+            system_ui.rich_option(),
             loader.ConfigValue(
                 "FLOOD_WAIT_PROTECT",
                 2,
@@ -606,10 +608,10 @@ class Executor(loader.Module):
         if not cmd and reply and reply.text:
             cmd = reply.message
         if not cmd:
-            await utils.answer(message, self.strings["no_args"])
+            await system_ui.answer(self, message, self.strings["no_args"])
             return
         if self._is_dangerous(cmd):
-            await utils.answer(
+            await system_ui.answer(self,
                 message,
                 self.strings["dangerous_command"].format(utils.escape_html(cmd)),
             )
@@ -646,7 +648,7 @@ class Executor(loader.Module):
                 preexec_fn=os.setsid,
             )
         except Exception as e:
-            await utils.answer(
+            await system_ui.answer(self,
                 message,
                 self.strings["exec_error"].format(utils.escape_html(str(e))),
             )
@@ -684,7 +686,7 @@ class Executor(loader.Module):
         while True:
             await asyncio.sleep(random.uniform(1, 5))
             with contextlib.suppress(Exception):
-                state[0] = await utils.answer(
+                state[0] = await system_ui.answer(self,
                     state[0],
                     self._eval_status(code, time.monotonic() - started),
                 )
@@ -697,7 +699,7 @@ class Executor(loader.Module):
         if not args and reply and reply.text:
             args = reply.message
         if not args:
-            await utils.answer(message, self.strings["no_args"])
+            await system_ui.answer(self, message, self.strings["no_args"])
             return
 
         args = args.replace("\xa0", "\x20")
@@ -706,7 +708,7 @@ class Executor(loader.Module):
             args = args.split(" ", 1)[1]
 
         started = time.monotonic()
-        state = [await utils.answer(message, self._eval_status(args, 0))]
+        state = [await system_ui.answer(self, message, self._eval_status(args, 0))]
         timer = (
             asyncio.create_task(self._eval_debug_timer(state, args, started))
             if self.config["eval_debug_loop"]
@@ -744,14 +746,14 @@ class Executor(loader.Module):
                     await timer
 
         if cancelled:
-            await utils.answer(state[0], self.strings["killed"])
+            await system_ui.answer(self, state[0], self.strings["killed"])
             return
 
         print_output = output_print.getvalue()
         exec_time = time.monotonic() - started
 
         if error is not None:
-            await utils.answer(
+            await system_ui.answer(self,
                 state[0],
                 self.strings["eval_py"].format(utils.escape_html(args))
                 + self.strings["err"].format(utils.escape_html(error))
@@ -767,7 +769,7 @@ class Executor(loader.Module):
             return
 
         if skip_output:
-            await utils.answer(state[0], self._eval_status(args, exec_time))
+            await system_ui.answer(self, state[0], self._eval_status(args, exec_time))
             return
 
         if callable(getattr(result, "stringify", None)):
@@ -775,7 +777,7 @@ class Executor(loader.Module):
                 result = str(result.stringify())
 
         with contextlib.suppress(MessageIdInvalidError):
-            await utils.answer(
+            await system_ui.answer(self,
                 state[0],
                 self.strings["eval_py"].format(
                     utils.escape_html(args),
@@ -862,7 +864,7 @@ class Executor(loader.Module):
 
     async def _inline_processes(self, call, page: int = 0):
         text, markup = self._processes_markup(page)
-        await call.edit(text, reply_markup=markup)
+        await system_ui.edit(self, call, text, reply_markup=markup)
 
     async def _inline_process_info(self, call, pid: int, page: int = 0):
         entry = self.activecmds.get(pid)
@@ -870,7 +872,7 @@ class Executor(loader.Module):
             self._drop_process(pid)
             await self._inline_processes(call, page)
             return
-        await call.edit(
+        await system_ui.edit(self, call,
             self.strings["process_info"].format(
                 entry["pid"],
                 entry["kind"],
@@ -897,7 +899,7 @@ class Executor(loader.Module):
 
     async def _inline_kill_process(self, call, pid: int, page: int = 0):
         if not await self._stop_process(pid):
-            await call.edit(
+            await system_ui.edit(self, call,
                 self.strings["kill_fail"],
                 reply_markup=[
                     {
@@ -909,7 +911,7 @@ class Executor(loader.Module):
                 ],
             )
             return
-        await call.edit(
+        await system_ui.edit(self, call,
             self.strings["killed"],
             reply_markup=[
                 {
@@ -936,7 +938,7 @@ class Executor(loader.Module):
                 pid = self._message_processes.get(key)
         else:
             text, markup = self._processes_markup()
-            await self.inline.form(
+            await system_ui.form(self,
                 text,
                 message=message,
                 reply_markup=markup,
@@ -945,12 +947,12 @@ class Executor(loader.Module):
             return
 
         if pid is None or pid not in self.activecmds:
-            await utils.answer(message, self.strings["no_cmd"])
+            await system_ui.answer(self, message, self.strings["no_cmd"])
             return
         if await self._stop_process(pid):
-            await utils.answer(message, self.strings["killed"])
+            await system_ui.answer(self, message, self.strings["killed"])
         else:
-            await utils.answer(message, self.strings["kill_fail"])
+            await system_ui.answer(self, message, self.strings["kill_fail"])
 
 
     async def _getattrs(self, message: Message) -> dict:

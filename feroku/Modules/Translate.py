@@ -9,7 +9,7 @@ from telethon.extensions import html
 from telethon.tl import functions, types
 from telethon.tl.custom import Message
 
-from .. import loader, utils
+from .. import system_ui, loader, utils
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +30,7 @@ class Translator(loader.Module):
 
     def __init__(self):
         self.config = loader.ModuleConfig(
+            system_ui.rich_option(),
             loader.ConfigValue(
                 "only_text",
                 False,
@@ -58,7 +59,7 @@ class Translator(loader.Module):
         if not text:
             reply = await message.get_reply_message()
             if not reply or not reply.raw_text:
-                await utils.answer(message, self.strings["no_args"])
+                await system_ui.answer(self, message, self.strings["no_args"])
                 return
             text = reply.raw_text
             entities = reply.entities
@@ -87,12 +88,12 @@ class Translator(loader.Module):
                 result.result[0].entities,
             )
             if self.config["only_text"]:
-                await utils.answer(message, translated)
+                await system_ui.answer(self, message, translated)
             else:
-                await utils.answer(
+                await system_ui.answer(self,
                     message,
                     self.strings["translated_text"].format(tr_text=translated),
                 )
         except Exception:
             logger.exception("Unable to translate text")
-            await utils.answer(message, self.strings["error"])
+            await system_ui.answer(self, message, self.strings["error"])

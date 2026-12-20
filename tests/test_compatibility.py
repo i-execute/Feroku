@@ -309,7 +309,7 @@ class ExecutorAndTopicRegressionTests(unittest.IsolatedAsyncioTestCase):
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         self.assertEqual(
             digest,
-            "b73619058d871ec6d903f066cee9d15d7af47d8206c174bdf810de088f6580f4",
+            "ef47c081f950a53d77458a02054b47a1cdc1e4fcbb149a4efa7637fd05b7a47b",
         )
         from feroku.Modules.Executor import (
             alias_prelude,
@@ -385,6 +385,8 @@ class SystemModuleTests(unittest.IsolatedAsyncioTestCase):
                 "Translator",
             },
         )
+        for module in loaded:
+            self.assertIs(module.config["rich_mode"], True, type(module).__name__)
         created = set(asyncio.all_tasks()) - before - {asyncio.current_task()}
         for task in created:
             task.cancel()

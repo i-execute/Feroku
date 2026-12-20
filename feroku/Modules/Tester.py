@@ -13,7 +13,7 @@ import time
 from telethon.tl.types import Message
 from telethon.types import InputMediaWebPage
 
-from .. import loader, utils
+from .. import system_ui, loader, utils
 
 logger = logging.getLogger(__name__)
 
@@ -129,7 +129,7 @@ class Tester(loader.Module):
             ),
             loader.ConfigValue(
                 "rich_mode",
-                False,
+                True,
                 lambda: self.strings["rich_mode_doc"],
                 validator=loader.validators.Boolean(),
             ),
@@ -167,7 +167,7 @@ class Tester(loader.Module):
     async def ping(self, message: Message):
         """Measure userbot response time."""
         start = time.perf_counter_ns()
-        message = await utils.answer(message, self.strings["loading"])
+        message = await system_ui.answer(self, message, self.strings["loading"])
         banner = str(self.config["banner_url"])
 
         if self.config["banner_url"] and self.config["quote_media"] is True:

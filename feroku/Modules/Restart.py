@@ -13,7 +13,7 @@ from telethon.tl import types
 from telethon.tl.alltlobjects import LAYER
 from telethon.tl.types import Message
 
-from .. import loader, main, utils
+from .. import system_ui, loader, main, utils
 from ..inline.types import InlineCall
 
 
@@ -65,6 +65,7 @@ class Restart(loader.Module):
     }
 
     def __init__(self):
+        self.config = loader.ModuleConfig(system_ui.rich_option())
         self._runtime_id = utils.rand(20)
         self._restart_task = None
 
@@ -425,7 +426,7 @@ class Restart(loader.Module):
         await target.edit(self._layer_text(), reply_markup=self._layer_rows())
 
     async def _run_check(self, call, label, loader_method):
-        await call.edit(
+        await system_ui.edit(self, call,
             self._loading_text(label),
             reply_markup=[
                 [
@@ -502,7 +503,7 @@ class Restart(loader.Module):
         await call.delete()
 
     async def _show_restart(self, call: InlineCall):
-        await call.edit(
+        await system_ui.edit(self, call,
             self.strings["restart_confirm"],
             reply_markup=self._restart_rows(),
         )
@@ -523,7 +524,7 @@ class Restart(loader.Module):
         ]
 
     async def _restart_cancel(self, call: InlineCall):
-        await call.edit(
+        await system_ui.edit(self, call,
             self.strings["restart_cancelled"],
             reply_markup=[
                 [
@@ -537,18 +538,18 @@ class Restart(loader.Module):
         )
 
     async def _restart_confirm(self, call: InlineCall):
-        await call.edit(self.strings["restarting"], reply_markup=[])
+        await system_ui.edit(self, call, self.strings["restarting"], reply_markup=[])
         self._begin_restart(call)
         self._queue_restart()
 
     async def _update_telethon(self, call: InlineCall, version: str):
         if not re.fullmatch(r"\d+(?:\.\d+){1,3}(?:[a-zA-Z0-9.-]*)?", version):
-            await call.edit(
+            await system_ui.edit(self, call,
                 self.strings["invalid_version"],
                 reply_markup=self._layer_rows(),
             )
             return
-        await call.edit(
+        await system_ui.edit(self, call,
             self.strings["updating_telethon"].format(
                 utils.escape_html(version)
             ),
@@ -571,21 +572,21 @@ class Restart(loader.Module):
         except asyncio.TimeoutError:
             process.kill()
             await process.communicate()
-            await call.edit(
+            await system_ui.edit(self, call,
                 self.strings["update_timeout"],
                 reply_markup=self._layer_rows(),
             )
             return
         if process.returncode:
             detail = (stderr or stdout).decode(errors="replace")[-1500:]
-            await call.edit(
+            await system_ui.edit(self, call,
                 self.strings["update_failed"].format(
                     utils.escape_html(detail)
                 ),
                 reply_markup=self._layer_rows(),
             )
             return
-        await call.edit(
+        await system_ui.edit(self, call,
             self.strings["update_installed"].format(
                 utils.escape_html(version)
             ),
@@ -599,7 +600,7 @@ class Restart(loader.Module):
     @loader.command()
     async def layer(self, message: Message):
         """Show MTProto layer and Telethon release information."""
-        form = await self.inline.form(
+        form = await system_ui.form(self,
             text=self._loading_text(self.strings["check_all_loading"]),
             message=message,
             reply_markup=[
@@ -622,7 +623,7 @@ class Restart(loader.Module):
         """[f] - Restart, optionally cleaning removed modules and obsolete settings."""
         arg = (utils.get_args_raw(message) or "").strip().casefold()
         if arg not in ("", "f"):
-            await utils.answer(message, "<code>restart [f]</code>")
+            await system_ui.answer(self, message, "<code>restart [f]</code>")
             return
         if arg == "f":
             from ..maintenance import clean_database
@@ -631,8 +632,8 @@ class Restart(loader.Module):
                 clean_database(self._db, self.allmodules)
             except Exception:
                 logger.exception("Cleanup aborted")
-                await utils.answer(message, "<b>Cleanup failed. Restart cancelled.</b>")
+                await system_ui.answer(self, message, "<b>Cleanup failed. Restart cancelled.</b>")
                 return
-        status = await utils.answer(message, self.strings["restarting"])
+        status = await system_ui.answer(self, message, self.strings["restarting"])
         self._begin_restart(status)
         self._queue_restart()
