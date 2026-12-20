@@ -156,7 +156,6 @@ class InlineManager(
 
     @property
     def bot(self) -> TelethonBot:
-        """Return the running inline bot or raise a compatibility error."""
         if self._bot is None:
             raise InlineDownError()
         return self._bot
@@ -315,7 +314,6 @@ class InlineManager(
         return True
 
     async def stop(self):
-        """Stop the inline bot and its cleaner task."""
         if self._cleaner_task is not None and self._cleaner_task is not asyncio.current_task():
             self._cleaner_task.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):

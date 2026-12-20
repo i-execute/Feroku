@@ -299,7 +299,6 @@ class Module:
         reason: str,
         assure_joined: bool | None = False,
     ) -> bool:
-        """Ask the owner before joining a channel required by a module."""
         from . import utils
 
         channel = await self.client.get_entity(peer)
@@ -358,7 +357,6 @@ class Module:
         suspend_on_error: bool | None = False,
         _did_requirements: bool = False,
     ) -> "Library":
-        """Download, initialize, and register a compatible external library."""
         import requests
 
         from . import loader, main, utils

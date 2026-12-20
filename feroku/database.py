@@ -61,7 +61,6 @@ _INSTANCES = weakref.WeakValueDictionary()
 
 
 def flush_all():
-    """Synchronously write pending changes of every live database."""
     for db in list(_INSTANCES.values()):
         try:
             db.flush()
@@ -93,11 +92,9 @@ class Database(dict):
         return object.__repr__(self)
 
     async def redis_init(self) -> bool:
-        """Redis is not used by Feroku's local database backend."""
         return False
 
     async def remote_force_save(self) -> bool:
-        """Persist immediately using the active Feroku database backend."""
         return self.flush()
 
     async def init(self):
@@ -291,13 +288,11 @@ class Database(dict):
         return True
 
     def flush(self) -> bool:
-        """Write pending changes immediately."""
         if not hasattr(self, "_db_file"):
             return True
         return self.save()
 
     async def store_asset(self, message: Message) -> int:
-        """Store a module asset in the private Feroku Assets topic."""
         try:
             topic_id = self.get("feroku.forums", "forums_cache", {})[
                 "feroku-userbot"
@@ -324,7 +319,6 @@ class Database(dict):
         return stored.id
 
     async def fetch_asset(self, asset_id: int) -> Message | None:
-        """Fetch a previously stored module asset."""
         channel_id = self.get("feroku.forums", "channel_id", None)
         if not channel_id:
             raise NoContentChannel("Content channel is not available")

@@ -451,7 +451,6 @@ LOADED_MODULES_PATH = MODULES_PATH
 
 
 def set_data_root(base_dir: str):
-    """Point dynamically loaded module storage to another data directory."""
     global BASE_DIR, MODULES_DIR, MODULES_PATH
     global LOADED_MODULES_DIR, LOADED_MODULES_PATH
     BASE_DIR = base_dir
@@ -463,7 +462,6 @@ def set_data_root(base_dir: str):
 
 
 def get_module_hash(module: Module) -> str | None:
-    """Return a stable hash for a dynamically loaded module."""
     if value := getattr(module, "__module_hash__", None):
         return value
     if source := getattr(module, "__source__", None):
@@ -732,11 +730,9 @@ class Modules:
                 logger.exception("Activity listener failed for %s", kind)
 
     def source_path(self, name: str) -> Path:
-        """Return the persisted source path for a module class name."""
         return LOADED_MODULES_PATH / f"{name}.py"
 
     def installed_modules(self) -> list[tuple[Path, str]]:
-        """Return installed module source paths together with their origins."""
         origins = get_module_origins(self._db)
         return [
             (path, origins.get(path.stem, "<file>"))
@@ -1295,7 +1291,6 @@ class Modules:
         return (cmd, func)
 
     def dispatch_candidates(self, command: str):
-        """Return the resolved command text and all available handlers."""
         resolved, handler = self.dispatch(command)
         return resolved, [handler] if handler is not None else []
 
@@ -1449,7 +1444,6 @@ class Modules:
             await self.send_inline_ready_one(mod)
 
     async def reload_translations(self) -> bool:
-        """Reload each module's localized strings and dynamic docstrings."""
         for module in self.modules:
             try:
                 module.strings = self._select_module_strings(module)

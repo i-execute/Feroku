@@ -10,7 +10,6 @@ see the same values as native Feroku modules.
 
 _PROJECT_NAMES = ("hikka", "heroku", "ataraxia")
 
-# Core module class names are database owners in all supported forks.
 _MODULE_OWNER_ALIASES = {
     "hikkabackupmod": "Backup",
     "herokubackupmod": "Backup",
@@ -307,7 +306,6 @@ def _migrate_project_namespaces(result):
 
 
 def _migrate_combined_info(result):
-    """Ataraxia keeps Help and Info state in one module owner."""
     for owner in list(result):
         if not isinstance(owner, str) or owner.casefold() != "ataraxiainfomod":
             continue

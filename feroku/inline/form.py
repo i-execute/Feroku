@@ -37,7 +37,6 @@ FORM_THUMB = FEROKU_IMAGE_URL
 
 
 def verification_emojis() -> list[str]:
-    """Return symbols used to mark personal inline input results."""
     return list(VERIFICATION_EMOJIES)
 
 

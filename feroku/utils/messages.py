@@ -433,7 +433,6 @@ async def answer(
 
             reply_markup = message.client.loader.inline._normalize_markup(reply_markup)
             if not message.out:
-                # A numeric chat ID does not retain the forum topic context.
                 kwargs.setdefault("top_msg_id", get_topic(message))
             result = await message.client.loader.inline.form(
                 response,

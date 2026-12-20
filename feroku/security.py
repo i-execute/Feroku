@@ -361,7 +361,6 @@ class SecurityManager:
         return False
 
     async def get_channel_editor(self, message: Message) -> int | None:
-        """Return the editor of a channel post when the admin log exposes it."""
         try:
             async for entry in self._client.iter_admin_log(
                 utils.get_chat_id(message),
@@ -638,7 +637,6 @@ class SecurityManager:
         user_id: int,
         chat_id: int | None = None,
     ) -> bool:
-        """Check a user's permission when no Telegram message object is available."""
         self._reload_rights()
         if not (config := self.get_flags(func)):
             return False

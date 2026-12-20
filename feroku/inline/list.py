@@ -30,7 +30,6 @@ MAX_PAGES = 50
 
 
 class Pages:
-    """Pages of a form flipped with previous and next buttons."""
 
     def __init__(self, pages: list[str], *, markdown: bool = False, buttons=None):
         self.pages = pages

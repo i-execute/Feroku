@@ -292,7 +292,6 @@ class Screen:
         return _to_rich(self.source)
 
     def without_widgets(self):
-        """Move unsupported in-text buttons to a normal inline keyboard."""
         source = self.html()
         rows = []
 
@@ -322,7 +321,6 @@ class Screen:
         return source, rows
 
     def plain(self):
-        """Render Rich screen markup as Telegram HTML plus fallback keyboard rows."""
         source, rows = self.without_widgets()
         source = re.sub(r"<img\b[^>]*/?>", "", source, flags=re.IGNORECASE)
         source = re.sub(r"<br\s*/?>", "\n", source, flags=re.IGNORECASE)
