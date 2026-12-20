@@ -121,7 +121,7 @@ class Installer(loader.Module):
         )
 
     async def client_ready(self):
-        while not (settings := self.lookup("settings")):
+        while not self.lookup("settings"):
             await asyncio.sleep(0.5)
 
         main.feroku.ready.set()
@@ -503,7 +503,7 @@ class Installer(loader.Module):
                         module["url"],
                     )
                     failed.append(module["name"])
-            except Exception as error:
+            except Exception:
                 logger.exception(
                     "dlmall: failed %s (%s)",
                     module["name"],

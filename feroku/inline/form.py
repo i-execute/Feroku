@@ -44,7 +44,7 @@ def verification_emojis() -> list[str]:
 def _input_title_symbol(length: int, cycle: str) -> str:
     if cycle not in _INPUT_TITLE_CYCLES:
         cycle = _INPUT_TITLE_CYCLES[0]
-    return cycle[max(length - 1, 0) % len(cycle)]
+    return cycle[(length - 1) % len(cycle)] if length > 0 else ""
 
 
 class Placeholder:
@@ -486,7 +486,7 @@ class Form(InlineUnit):
                     await inline_query.answer(
                         [
                             await inline_query.builder.article(
-                                title=button["input"] + " " + symbol,
+                                title=button["input"] + " " + symbol if symbol else button["input"],
                                 description=(
                                     self.translator.getkey("inline.keep_id").format("")
                                 ),

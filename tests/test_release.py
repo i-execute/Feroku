@@ -8,6 +8,7 @@ from feroku.inline.form import _input_title_symbol
 class ReleaseTests(unittest.IsolatedAsyncioTestCase):
     def test_input_cycles(self):
         for cycle in ("ABXY", "↑↓←→"):
+            self.assertEqual(_input_title_symbol(0, cycle), "")
             self.assertEqual("".join(_input_title_symbol(i, cycle) for i in range(1, 9)), cycle * 2)
 
     def test_sudo_reply_identity(self):
@@ -172,3 +173,71 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
             configurator.api_config()
             data = json.loads(main.CONFIG_PATH.read_text())
             self.assertEqual(data, {"bot_token": "test-token", "api_id": 1234, "api_hash": "a" * 32})
+
+    async def test_real_local_reload(self):
+        import tempfile
+        from pathlib import Path
+        from feroku import loader
+        from feroku.database import Database
+
+        client = SimpleNamespace(tg_id=1, add_event_handler=MagicMock(), remove_event_handler=MagicMock(),
+                                 dispatcher=SimpleNamespace(raw_handlers=[], bot_update_handlers=[]))
+        db = Database(client)
+        db.save = MagicMock(return_value=True)
+        registry = loader.Modules(client, db)
+        source = """from .. import loader
+
+class LocalDemo(loader.Module):
+    strings = {"name": "LocalDemo"}
+
+    async def client_ready(self):
+        self.set("ready", self.get("ready", 0) + 1)
+
+    async def on_unload(self):
+        self.set("stopped", True)
+
+    @loader.command()
+    async def demo(self, message):
+        return 1
+"""
+        with tempfile.TemporaryDirectory() as root, patch.object(loader, "MODULES_PATH", Path(root)):
+            path = loader.save_module_source(source)
+            old, = await registry._register_modules([str(path)], "<file>")
+            registry.send_config_one(old)
+            await registry.send_ready_one(old)
+            path.write_text(source.replace("return 1", "return 2"))
+            new = await registry.reload_local(old)
+            self.assertIsNot(old, new)
+            self.assertEqual(await registry.commands["demo"](None), 2)
+            self.assertEqual(db["LocalDemo"]["ready"], 2)
+            self.assertTrue(db["LocalDemo"]["stopped"])
+            self.assertEqual(registry.modules, [new])
+            self.assertTrue(path.exists())
+            self.assertEqual(loader.get_unloaded_modules(db), set())
+
+    async def test_kill_sudo_form_after_rich_output(self):
+        import signal
+        from feroku.Modules.Executor import Executor, SudoMessageEditor
+        from feroku.inline.types import InlineMessage
+
+        module = Executor()
+        module.tg_id = 1
+        manager = MagicMock()
+        manager._units = {"u": {"peer_id": -1000000000123, "message_id": 25}}
+        manager.bot.edit_rich_message = AsyncMock()
+        form = InlineMessage(manager, "u", 22)
+        target = SimpleNamespace(pid=99, returncode=None)
+        module._register_process("exec", "test", target, form, 99)
+        editor = SudoMessageEditor(form, "test", module.strings, module)
+        editor.update_process(target)
+        await editor.update_stderr("[sudo-execution] password:")
+        self.assertIs(editor.inline_editor.form, form)
+        self.assertTrue(manager._units["u"]["force_me"])
+        reply = SimpleNamespace(chat_id=-1000000000123, id=25)
+        command = SimpleNamespace(message=".kill", is_reply=True, get_reply_message=AsyncMock(return_value=reply))
+        with patch("os.killpg") as stop, patch("feroku.system_ui.answer", new_callable=AsyncMock):
+            await module.kill(command)
+            stop.assert_called_once_with(99, signal.SIGTERM)
+            module._drop_process(99)
+            await module.kill(command)
+            self.assertEqual(stop.call_count, 1)

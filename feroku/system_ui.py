@@ -53,6 +53,13 @@ async def edit(module, call, text=None, reply_markup=None, **kwargs):
 
 
 async def form(module, text, message, reply_markup=None, **kwargs):
+    if isinstance(message, InlineMessage):
+        unit = message.inline_manager._units[message.unit_id]
+        for field in ("force_me", "on_unload", "always_allow"):
+            if field in kwargs:
+                unit[field] = kwargs[field]
+        await edit(module, message, text, reply_markup=reply_markup)
+        return message
     media = any(kwargs.get(k) for k in ("photo", "file", "gif", "audio", "video", "location"))
     if module.config["rich_mode"] and not media:
         try:
@@ -68,7 +75,8 @@ async def form(module, text, message, reply_markup=None, **kwargs):
 
 async def answer(module, message, response="", *, rich_message=None, **kwargs):
     if isinstance(message, InlineMessage) and isinstance(response, str):
-        return await edit(module, message, rich_message or response, **kwargs)
+        await edit(module, message, rich_message or response, **kwargs)
+        return message
     if module.config["rich_mode"] and isinstance(response, str) and not kwargs.get("file"):
         try:
             result = await utils.answer_with_media_fallback(

@@ -273,6 +273,8 @@ class TelegramLogsHandler(logging.Handler):
                     rich_message=str(utils.pre(source, "python" if exception else None)),
                     **kwargs,
                 )
+            except FloodWaitError:
+                raise
             except telethon.errors.RPCError:
                 pass
         fallback = text if exception else f"<code>{utils.escape_html(text)}</code>"
@@ -284,13 +286,12 @@ class TelegramLogsHandler(logging.Handler):
             if mod is None:
                 return
 
+            topic_id = await self.get_logs_topic_id()
             pending, self.tg_buff = self.tg_buff, []
             queue = utils.chunks(
                 "".join(item[0] for item in pending if isinstance(item[0], str) and self._receives(item)),
                 4096,
             )
-
-            topic_id = await self.get_logs_topic_id()
 
             funcs = []
             for item in pending:

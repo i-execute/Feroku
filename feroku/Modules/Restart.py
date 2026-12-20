@@ -194,6 +194,14 @@ class Restart(loader.Module):
         inline_id = self._decode_inline_id(reference.get("inline"))
         if inline_id is not None and getattr(self.inline, "bot", None) is not None:
             try:
+                if self.config["rich_mode"]:
+                    try:
+                        await self.inline.bot.edit_rich_message(
+                            html=system_ui.render(text), inline_message_id=inline_id, reply_markup=[]
+                        )
+                        return True
+                    except telethon.errors.RPCError:
+                        pass
                 await self.inline.bot.edit_message_text(
                     text=text,
                     inline_message_id=inline_id,
@@ -205,6 +213,14 @@ class Restart(loader.Module):
         if reference.get("chat") is None or reference.get("message_id") is None:
             return False
         try:
+            if self.config["rich_mode"]:
+                try:
+                    await self._client.edit_rich_message(
+                        int(reference["chat"]), int(reference["message_id"]), system_ui.render(text)
+                    )
+                    return True
+                except telethon.errors.RPCError:
+                    pass
             await self._client.edit_message(
                 int(reference["chat"]),
                 int(reference["message_id"]),
@@ -423,7 +439,7 @@ class Restart(loader.Module):
         return rows
 
     async def _show_layer(self, target):
-        await target.edit(self._layer_text(), reply_markup=self._layer_rows())
+        await system_ui.edit(self, target, self._layer_text(), reply_markup=self._layer_rows())
 
     async def _run_check(self, call, label, loader_method):
         await system_ui.edit(self, call,
