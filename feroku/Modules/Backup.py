@@ -86,6 +86,11 @@ class Backup(loader.Module):
         database = prepare_backup_database(_without_inline_bot_token(dict(self._db)))
         owner = loader.MODULE_ORIGINS_OWNER
         database[owner] = {**database.get(owner, {}), loader.MODULE_ORIGINS_KEY: origins}
+        key_history = database[owner].get("module_data_keys")
+        if isinstance(key_history, dict):
+            database[owner]["module_data_keys"] = {
+                name: keys for name, keys in key_history.items() if name in sources
+            }
         for name in loader.get_unloaded_modules(self._db):
             if name not in {type(module).__name__ for module in self.allmodules.modules}:
                 database.pop(name, None)

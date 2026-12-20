@@ -1426,6 +1426,13 @@ class Modules:
         self.register_watchers(mod)
         self.register_raw_handlers(mod)
         self.register_bot_update_handlers(mod)
+        if not mod.__origin__.startswith("<core"):
+            from .maintenance import remember_keys
+
+            try:
+                remember_keys(self._db, mod)
+            except Exception:
+                logger.warning("Unable to record module key history", exc_info=True)
         self.emit_activity("module_loaded", module=type(mod).__name__)
 
         if self._ready_sent and self.inline.init_complete:

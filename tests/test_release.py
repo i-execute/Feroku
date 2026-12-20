@@ -282,3 +282,24 @@ class LocalDemo(loader.Module):
         installer.unload_module.assert_awaited_once_with("Example", force=True)
         self.assertIn("Started unloading", call.edit.await_args_list[0].args[0])
         self.assertEqual(call.edit.await_args_list[-1].args[0], "OK")
+
+    def test_versioned_database_keys(self):
+        import tempfile
+        from pathlib import Path
+        from feroku import maintenance
+        from feroku.database import Database
+
+        db = Database(MagicMock())
+        db.save = MagicMock(return_value=True)
+        module = type("Example", (), {"__origin__": "<file>"})()
+        registry = SimpleNamespace(modules=[module], libraries=[])
+        db["Example"] = {"old": 1, "keep": 2, "unknown": 3}
+        module.__source__ = 'self.get("old"); self.set("keep", 2)'
+        maintenance.remember_keys(db, module)
+        with tempfile.TemporaryDirectory() as root:
+            db._db_file = Path(root) / "config.json"
+            module.__source__ = 'self.get(dynamic_key)'
+            self.assertEqual(maintenance.clean_database(db, registry), 0)
+            module.__source__ = 'self.get("keep")'
+            self.assertEqual(maintenance.clean_database(db, registry), 1)
+            self.assertEqual(db["Example"], {"keep": 2, "unknown": 3})
