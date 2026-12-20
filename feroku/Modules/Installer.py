@@ -1161,39 +1161,10 @@ class Installer(loader.Module):
 
         return True
 
-    async def _get_reply(self, message: Message):
-        reply_to = getattr(message, "reply_to", None)
-        if peer := getattr(reply_to, "reply_to_peer_id", None):
-            try:
-                return await self._client.get_messages(
-                    peer,
-                    ids=reply_to.reply_to_msg_id,
-                )
-            except Exception:
-                logger.debug("Unable to get cross-chat reply", exc_info=True)
-                return None
-        return await message.get_reply_message()
-
-    async def _module_name_from_file(self, message: Message) -> str | None:
-        source_message = message if message.file else await self._get_reply(message)
-        if (
-            not source_message
-            or not source_message.file
-            or source_message.file.size > 1024 * 1024
-        ):
-            return None
-        try:
-            source = (await source_message.download_media(bytes)).decode()
-        except (UnicodeDecodeError, AttributeError):
-            return None
-        return loader.module_class_name(source)
-
     @loader.command(aliases=["unloadmod"])
     async def ulm(self, message: Message):
-        """<module or reply to file> - Unload one or more external modules."""
-        raw_args = utils.get_args_raw(message) or await self._module_name_from_file(
-            message
-        )
+        """<module> - Unload external modules by name."""
+        raw_args = utils.get_args_raw(message)
         if not raw_args:
             await utils.answer(message, self.strings["no_class"])
             return
