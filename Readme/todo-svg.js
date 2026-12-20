@@ -260,30 +260,30 @@
   function defaultConfig() {
     return {
       title: "Feroku 3.1.0 — TODO",
-      subtitle: "Release checklist · generated from todo.json",
+      subtitle: "Release checklist · develop",
       version: "3.1.0",
       tasks: [
         { text: "Rich logs", status: "done" },
-        { text: "TUI command feroku", status: "todo" },
+        { text: "TUI command feroku", status: "done" },
         { text: "Fix: inline input ABXY↑↓←→", status: "done" },
-        { text: "Text buttons in Rich Tester and Helper (Help)", status: "todo" },
+        { text: "Text buttons in Rich Tester and Helper (Help)", status: "done" },
         { text: "Remove unloaded modules from backup", status: "done" },
-        { text: "Open an inline form on module unload and ask whether to clear the database", status: "todo" },
+        { text: "Open an inline form on module unload and ask whether to clear the database", status: "done" },
         { text: "Update Feroku.PNG", status: "done" },
-        { text: "Remove support command", status: "todo" },
+        { text: "Remove support command", status: "done" },
         { text: "Remove ' ' from set value in config", status: "done" },
-        { text: "Rich Loader", status: "todo" },
-        { text: "Bot API 10.5: auto-enable inline mode", status: "todo" },
+        { text: "Rich Loader", status: "done" },
+        { text: "Bot API 10.5: auto-enable inline mode", status: "done" },
         { text: "Developer mention in rich mode via plain text", status: "done" },
-        { text: "on_unload: pre-edit with \"Started unloading\"", status: "todo" },
-        { text: "Restart without unloaded modules", status: "todo" },
-        { text: "Stub for backup command", status: "todo" },
-        { text: "Remove reply target from ulm", status: "doing" },
-        { text: "Inline targeting only in owner command", status: "doing" },
-        { text: "Description in translator", status: "todo" },
-        { text: "Rich everywhere via one command (switch rich)", status: "doing" },
-        { text: "Reload command that reloads one module", status: "todo" },
-        { text: "Fix: .kill on inline form with sudo password — Error: No active command found in reply", status: "todo" }
+        { text: "on_unload: pre-edit with \"Started unloading\"", status: "done" },
+        { text: "Local-only restart and database cleanup with restart f", status: "done" },
+        { text: "Show backup progress and edit it into a link", status: "done" },
+        { text: "Remove reply target from ulm", status: "done" },
+        { text: "Manage owners via replies and inline forms", status: "done" },
+        { text: "Telegram-only translator and command description", status: "done" },
+        { text: "Rich everywhere via one command (switch rich)", status: "done" },
+        { text: "Reload command that reloads one module", status: "done" },
+        { text: "Fix: .kill on inline form with sudo password — Error: No active command found in reply", status: "done" }
       ]
     };
   }

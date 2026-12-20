@@ -55,6 +55,10 @@ curl -fsSL https://raw.githubusercontent.com/i-execute/Feroku/develop/Storage/in
   </picture>
 </p>
 
+Use `.rich on` or `.rich off` for all system modules, or set `rich_mode` individually. Run `.reload Name` to reload from disk. Use `.ulm Name` to choose whether to keep saved data.
+
+For database maintenance, see the [cleanup and recovery notes](Readme/3.1.0-checklist.md).
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Storage/block-roadmap-dark.svg">
