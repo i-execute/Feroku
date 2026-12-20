@@ -69,3 +69,27 @@ class PremiumInlineTests(unittest.IsolatedAsyncioTestCase):
         )
         await system_ui.form(module, "plain", 1, reply_markup=markup)
         self.assertEqual(manager.form.await_args.kwargs["rich_message"], "plain")
+
+    async def test_cfg_opens_once_with_configured_premium_emoji(self):
+        from feroku.Modules.Config import Config
+        from feroku.inline.utils import Utils
+        from telethon.extensions import html
+
+        config = Config()
+        config.allmodules = SimpleNamespace(modules=[], libraries=[])
+        config.config["cfg_emoji"] = '<tg-emoji emoji-id="5389032763510795246">X</tg-emoji>'
+        manager = Utils()
+        manager.form = AsyncMock()
+        manager._client = SimpleNamespace(feroku_me=SimpleNamespace(premium=True))
+        manager._client.loader = SimpleNamespace(inline=manager)
+        message = SimpleNamespace(message=".cfg", out=True, client=manager._client)
+        await config.cfg(message)
+        manager.form.assert_awaited_once()
+        args = manager.form.await_args
+        self.assertNotIn("rich_message", args.kwargs)
+        self.assertTrue(manager._needs_premium_emoji_pre_edit(args.args[0]))
+        _, entities = html.parse(args.args[0])
+        self.assertEqual(
+            [e.document_id for e in entities if isinstance(e, types.MessageEntityCustomEmoji)],
+            [5389032763510795246],
+        )
