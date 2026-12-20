@@ -1231,6 +1231,7 @@ class Installer(loader.Module):
         ] + [[{"text": "Cancel", "action": "close"}]]
 
     async def _finish_unload(self, call: InlineCall, modules, clear):
+        await call.edit("<b>Started unloading</b>", reply_markup=[])
         results = []
         for module in modules:
             results.append(await self.unload_module(module, force=clear))
