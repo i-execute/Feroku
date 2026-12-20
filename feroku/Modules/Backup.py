@@ -6,7 +6,6 @@
 import datetime
 import io
 import logging
-import os
 import zipfile
 import orjson
 
@@ -64,41 +63,35 @@ class Backup(loader.Module):
         return message_id
 
     def _build_archive(self) -> io.BytesIO:
-        database_file = io.BytesIO(
-            orjson.dumps(
-                prepare_backup_database(_without_inline_bot_token(dict(self._db))),
-                option=orjson.OPT_INDENT_2 | orjson.OPT_NON_STR_KEYS,
-            )
-        )
-        unloaded = {
-            name.lower() for name in loader.get_unloaded_modules(self._db)
+        unloaded = {name.casefold() for name in loader.get_unloaded_modules(self._db)}
+        active = {
+            type(module).__name__ for module in self.allmodules.modules
+            if not module.__origin__.startswith("<core")
+            and type(module).__name__.casefold() not in unloaded
         }
+        sources = {}
+        for name in sorted(active):
+            path = loader.MODULES_PATH / f"{name}.py"
+            if path.is_file() and not path.is_symlink():
+                source = path.read_bytes()
+                if loader.module_class_name(source) == name:
+                    sources[name] = source
+        origins = {
+            name: url for name, url in loader.get_module_origins(self._db).items()
+            if name in sources
+        }
+        database = prepare_backup_database(_without_inline_bot_token(dict(self._db)))
+        owner = loader.MODULE_ORIGINS_OWNER
+        database[owner] = {**database.get(owner, {}), loader.MODULE_ORIGINS_KEY: origins}
+        for name in loader.get_unloaded_modules(self._db):
+            if name not in {type(module).__name__ for module in self.allmodules.modules}:
+                database.pop(name, None)
+        database_file = io.BytesIO(orjson.dumps(database, option=orjson.OPT_NON_STR_KEYS))
         modules_file = io.BytesIO()
         with zipfile.ZipFile(modules_file, "w", zipfile.ZIP_DEFLATED) as archive:
-            for root, _, files in os.walk(loader.MODULES_DIR):
-                for filename in files:
-                    if not filename.endswith(".py"):
-                        continue
-                    path = os.path.join(root, filename)
-                    with open(path, "rb") as module_file:
-                        source = module_file.read()
-                    class_name = loader.module_class_name(source)
-                    if (class_name or Path(filename).stem).lower() in unloaded:
-                        continue
-                    archive.writestr(filename, source)
-            archive.writestr(
-                "db_mods.json",
-                orjson.dumps(
-                    {
-                        class_name: url
-                        for class_name, url in loader.get_module_origins(
-                            self._db
-                        ).items()
-                        if class_name.lower() not in unloaded
-                    },
-                    option=orjson.OPT_INDENT_2 | orjson.OPT_NON_STR_KEYS,
-                ),
-            )
+            for name, source in sources.items():
+                archive.writestr(f"{name}.py", source)
+            archive.writestr("db_mods.json", orjson.dumps(origins))
         result = io.BytesIO()
         with zipfile.ZipFile(result, "w", zipfile.ZIP_DEFLATED) as archive:
             archive.writestr("db.json", database_file.getvalue())
