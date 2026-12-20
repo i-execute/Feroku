@@ -108,8 +108,7 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
                         list(json.loads(inner.read("db_mods.json"))), ["Active"]
                     )
 
-    def test_selective_cleanup_and_recovery(self):
-        import json
+    def test_selective_cleanup_and_rollback(self):
         import tempfile
         from pathlib import Path
         from feroku import loader, maintenance
@@ -121,7 +120,9 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
         db["GoneExtra"] = {"keep": True}
         db["Broken"] = {"keep": True}
         db["Live"] = {"__config__": {"new": 1, "old": 2}, "dynamic": 3, "legacy": 5}
-        live = type("Live", (), {"__obsolete_db_keys__": ("legacy",)})()
+        live = type("Live", (), {})()
+        live.__source__ = 'self.get("dynamic")'
+        db["feroku.main"] = {"command_prefix": "!"}
         live.config = loader.ModuleConfig(loader.ConfigValue("new", 0))
         registry = SimpleNamespace(modules=[live], libraries=[])
         with (
@@ -136,14 +137,13 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
                 maintenance.clean_database(db, registry)
             self.assertEqual(dict(db), old)
             db.save.return_value = True
-            self.assertEqual(maintenance.clean_database(db, registry), 2)
+            self.assertEqual(maintenance.clean_database(db, registry), 4)
             self.assertNotIn("Gone", db)
-            self.assertIn("GoneExtra", db)
-            self.assertIn("Broken", db)
+            self.assertNotIn("GoneExtra", db)
+            self.assertNotIn("Broken", db)
+            self.assertEqual(db["feroku.main"], {"command_prefix": "!"})
             self.assertEqual(db["Live"], {"__config__": {"new": 1}, "dynamic": 3})
-            for snapshot in Path(root, ".feroku-recovery").glob("*"):
-                self.assertEqual(json.loads(snapshot.read_text()), old)
-                self.assertEqual(snapshot.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(list(Path(root).iterdir()), [Path(root, "Broken.py")])
 
     async def test_topic_code_block(self):
         from feroku.log import TelegramLogsHandler
@@ -363,9 +363,7 @@ class LocalDemo(loader.Module):
         self.assertIn("Started unloading", call.edit.await_args_list[0].args[0])
         self.assertEqual(call.edit.await_args_list[-1].args[0], "OK")
 
-    def test_versioned_database_keys(self):
-        import tempfile
-        from pathlib import Path
+    def test_current_database_keys(self):
         from feroku import maintenance
         from feroku.database import Database
 
@@ -374,15 +372,17 @@ class LocalDemo(loader.Module):
         module = type("Example", (), {"__origin__": "<file>"})()
         registry = SimpleNamespace(modules=[module], libraries=[])
         db["Example"] = {"old": 1, "keep": 2, "unknown": 3}
-        module.__source__ = 'self.get("old"); self.set("keep", 2)'
-        maintenance.remember_keys(db, module)
-        with tempfile.TemporaryDirectory() as root:
-            db._db_file = Path(root) / "config.json"
-            module.__source__ = "self.get(dynamic_key)"
-            self.assertEqual(maintenance.clean_database(db, registry), 0)
-            module.__source__ = 'self.get("keep")'
-            self.assertEqual(maintenance.clean_database(db, registry), 1)
-            self.assertEqual(db["Example"], {"keep": 2, "unknown": 3})
+        module.__source__ = "self.get(dynamic_key)"
+        self.assertEqual(maintenance.clean_database(db, registry), 0)
+        db["Shared"] = {"live": 1, "old": 2}
+        module.__source__ = 'self.get("keep"); self._db.get("Shared", "live"); key = f"chat_{uid}"; self.set(key, 1)'
+        db["Example"]["chat_1"] = 42
+        self.assertEqual(maintenance.clean_database(db, registry), 2)
+        self.assertEqual(db["Example"], {"keep": 2, "chat_1": 42})
+        self.assertEqual(db["Shared"], {"live": 1})
+        registry.secure_boot = True
+        with self.assertRaises(RuntimeError):
+            maintenance.clean_database(db, registry)
 
     async def test_owner_requires_reply_for_target(self):
         from feroku.Modules.Security import Security

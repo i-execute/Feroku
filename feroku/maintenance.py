@@ -1,163 +1,161 @@
 import ast
-import json
-import os
-import tempfile
-from pathlib import Path
+import fnmatch
+from collections import defaultdict
 
 from . import loader
+from ._compat_database import resolve_database_location, resolve_database_owner
 
 
-def static_keys(source):
-    if not isinstance(source, str) or not source:
-        return None
-    try:
-        tree = ast.parse(source)
-    except SyntaxError:
-        return None
-    keys = set()
-    methods = {id(node.func) for node in ast.walk(tree) if isinstance(node, ast.Call)}
-    for node in ast.walk(tree):
-        if (
-            isinstance(node, ast.Attribute)
-            and node.attr in ("get", "set", "pointer")
-            and id(node) not in methods
-        ):
-            return None
-        if isinstance(node, ast.Attribute) and node.attr in ("_db", "db", "__dict__"):
-            return None
-        if not isinstance(node, ast.Call):
-            continue
-        if isinstance(node.func, ast.Name) and node.func.id in (
-            "getattr",
-            "eval",
-            "exec",
-        ):
-            return None
-        if not isinstance(node.func, ast.Attribute) or node.func.attr not in (
-            "get",
-            "set",
-            "pointer",
-        ):
-            continue
-        if not isinstance(node.func.value, ast.Name) or node.func.value.id != "self":
-            continue
-        if not node.args or not isinstance(node.args[0], ast.Constant):
-            return None
-        key = node.args[0].value
-        if isinstance(key, str) and key and not key.startswith("__"):
-            keys.add(key)
-    return keys
+def _field(call, index, label):
+    if len(call.args) > index:
+        return call.args[index]
+    return next((arg.value for arg in call.keywords if arg.arg == label), None)
 
 
-def remember_keys(db, module):
-    if module.__origin__.startswith("<core"):
-        return
+def _literal(node, constants):
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.Name):
+        return constants.get(node.id)
+    return None
+
+
+def _scan(module, fields, patterns, opaque):
     name = type(module).__name__
-    keys = static_keys(getattr(module, "__source__", None))
-    if not keys:
+    owner = resolve_database_owner(name)
+    fields[owner]
+    source = getattr(module, "__source__", None)
+    if not isinstance(source, str) or not source:
+        opaque.add(owner)
         return
-    known = db.get(loader.MODULE_ORIGINS_OWNER, "module_data_keys", {})
-    if not isinstance(known, dict) or not isinstance(known.get(name, []), list):
-        return
-    previous = {key for key in known.get(name, []) if isinstance(key, str)}
-    if keys - previous:
-        known[name] = sorted(keys | previous)
-        db.set(loader.MODULE_ORIGINS_OWNER, "module_data_keys", known)
+    tree = ast.parse(source)
+    constants = {
+        node.targets[0].id: node.value.value
+        for node in tree.body
+        if isinstance(node, ast.Assign) and len(node.targets) == 1
+        and isinstance(node.targets[0], ast.Name) and isinstance(node.value, ast.Constant)
+        and isinstance(node.value.value, str)
+    }
+    public = getattr(module, "name", None) or name
+    owners = {
+        "self.name": public,
+        "self.__class__.__name__": name,
+        "type(self).__name__": name,
+        "self.strings['name']": public,
+        "self.strings('name')": public,
+        "__name__": type(module).__module__,
+        "main.__name__": "feroku.main",
+        "loader.__name__": "feroku.loader",
+    }
+    assignments = defaultdict(list)
+    returns = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, (ast.Name, ast.Attribute)):
+                    assignments[ast.unparse(target)].append(node.value)
+        elif isinstance(node, ast.FunctionDef) and len(node.body) == 1 and isinstance(node.body[0], ast.Return):
+            returns["self." + node.name] = node.body[0].value
+    for call in ast.walk(tree):
+        if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Attribute):
+            continue
+        if call.func.attr not in ("get", "set", "pointer", "setdefault", "pop"):
+            continue
+        if not isinstance(call.func.value, (ast.Name, ast.Attribute)):
+            continue
+        obj = ast.unparse(call.func.value)
+        if obj == "self":
+            target = owner
+            key = _field(call, 0, "key")
+        elif obj in ("self.db", "self._db", "db", "database", "self.database"):
+            node = _field(call, 0, "owner")
+            raw = _literal(node, constants) or (owners.get(ast.unparse(node)) if node else None)
+            if not raw:
+                opaque.update((owner, resolve_database_owner(public)))
+                continue
+            target = resolve_database_owner(raw)
+            key = _field(call, 1, "key")
+        else:
+            continue
+        fields[target]
+        if isinstance(key, (ast.Name, ast.Attribute)):
+            choices = assignments.get(ast.unparse(key), [])
+            if len(choices) == 1:
+                key = choices[0]
+        if isinstance(key, ast.Call):
+            key = returns.get(ast.unparse(key.func), key)
+        value = _literal(key, constants)
+        if value is not None:
+            section, resolved = resolve_database_location(target, value)
+            fields[section].add(resolved)
+        elif isinstance(key, ast.JoinedStr):
+            patterns[target].add("".join(
+                part.value if isinstance(part, ast.Constant) else "*" for part in key.values
+            ))
+        else:
+            opaque.add(target)
 
 
 def clean_database(db, registry, *, remove=None):
-    active = {type(mod).__name__: mod for mod in registry.modules}
-    protected = {name.casefold() for name in active}
-    protected.update(type(lib).__name__.casefold() for lib in registry.libraries)
-    protected.add(loader.MODULE_ORIGINS_OWNER.casefold())
-    protected.update(
-        {
-            "backup",
-            "config",
-            "executor",
-            "help",
-            "restart",
-            "security",
-            "settings",
-            "tester",
-            "translator",
-        }
+    modules = tuple(registry.modules)
+    if remove is None and (
+        not modules or getattr(registry, "_initial_registration", False)
+        or getattr(registry, "secure_boot", False)
+    ):
+        raise RuntimeError("Module registry is incomplete")
+    fields = defaultdict(set)
+    patterns = defaultdict(set)
+    opaque = {resolve_database_owner(type(lib).__name__) for lib in registry.libraries}
+    configs = {}
+    for module in modules:
+        owner = resolve_database_owner(type(module).__name__)
+        if remove is None:
+            _scan(module, fields, patterns, opaque)
+        else:
+            opaque.add(owner)
+        config = getattr(module, "config", None)
+        if isinstance(config, loader.ModuleConfig):
+            configs[owner] = set(config.keys())
+    fields[loader.MODULE_ORIGINS_OWNER].update(
+        (loader.MODULE_ORIGINS_KEY, loader.UNLOADED_MODULES_KEY)
     )
-    unloaded = loader.get_unloaded_modules(db)
-    if remove is None:
-        disabled = loader.MODULES_PATH / ".disabled"
-        for path in disabled.glob("*.py.*"):
-            name, _, stamp = path.name.partition(".py.")
-            if (
-                name.isidentifier()
-                and stamp.isdigit()
-                and path.is_file()
-                and not path.is_symlink()
+    selected = None if remove is None else set(remove) & loader.get_unloaded_modules(db)
+    changes = {}
+    for name, state in db.items():
+        if not isinstance(name, str) or not isinstance(state, dict):
+            continue
+        owner = resolve_database_owner(name)
+        if owner == "feroku" or owner.startswith(("feroku.", "__")) or name.isdecimal():
+            continue
+        if selected is not None:
+            if name in selected and owner not in fields and owner not in opaque and not loader._module_source_files(name):
+                changes[name] = None
+            continue
+        if owner not in fields and owner not in opaque:
+            changes[name] = None
+            continue
+        updated = {}
+        for key, value in state.items():
+            if key == "__config__" and owner in configs and isinstance(value, dict):
+                updated[key] = {k: v for k, v in value.items() if k in configs[owner]}
+            elif owner in opaque or key in fields[owner] or any(
+                fnmatch.fnmatchcase(str(key), pattern) for pattern in patterns[owner]
             ):
-                if loader.module_class_name(path.read_bytes()) == name:
-                    unloaded.add(name)
-    candidates = unloaded if remove is None else unloaded.intersection(remove)
-    deleted = {
-        name
-        for name in candidates
-        if name in db
-        and name.casefold() not in protected
-        and not loader._module_source_files(name)
-    }
-    replacements = {}
-    if remove is None:
-        known = db.get(loader.MODULE_ORIGINS_OWNER, "module_data_keys", {})
-        for name, mod in active.items():
-            state = db[name] if name in db else None
-            if not isinstance(state, dict):
-                continue
-            updated = state.copy()
-            config = getattr(mod, "config", None)
-            stored = state.get("__config__")
-            if isinstance(config, loader.ModuleConfig) and isinstance(stored, dict):
-                updated["__config__"] = {k: v for k, v in stored.items() if k in config}
-            previous = known.get(name) if isinstance(known, dict) else None
-            if isinstance(previous, list) and not mod.__origin__.startswith("<core"):
-                source = getattr(mod, "__source__", "")
-                current = static_keys(source)
-                if current is not None:
-                    for key in previous:
-                        if (
-                            isinstance(key, str)
-                            and not key.startswith("__")
-                            and key not in current
-                            and key not in source
-                        ):
-                            updated.pop(key, None)
-            obsolete = getattr(mod, "__obsolete_db_keys__", ())
-            if isinstance(obsolete, (list, tuple, set)):
-                for key in obsolete:
-                    if isinstance(key, str) and not key.startswith("__"):
-                        updated.pop(key, None)
-            if updated != state:
-                replacements[name] = updated
-    if not deleted and not replacements:
+                updated[key] = value
+        if updated != state:
+            changes[name] = updated
+    if not changes:
         return 0
     original = dict(db)
-    directory = Path(db._db_file).parent / ".feroku-recovery"
-    directory.mkdir(mode=0o700, exist_ok=True)
-    with tempfile.NamedTemporaryFile(
-        mode="w",
-        dir=directory,
-        prefix=f"before-cleanup-{Path(db._db_file).stem}-",
-        suffix=".json",
-        delete=False,
-    ) as snapshot:
-        json.dump(original, snapshot)
-        snapshot.flush()
-        os.fsync(snapshot.fileno())
     try:
-        for name in deleted:
-            del db[name]
-        dict.update(db, replacements)
+        for name, state in changes.items():
+            if state is None:
+                del db[name]
+            else:
+                dict.__setitem__(db, name, state)
         if not db.save():
             raise OSError("Database save failed")
     except Exception:
         dict.update(db, original)
         raise
-    return len(deleted) + len(replacements)
+    return len(changes)

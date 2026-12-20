@@ -388,7 +388,7 @@
         ]},
         { type: "p", text: "After the Telegram ID is entered, no further SSH interaction is required: Feroku saves the setup state, creates `feroku.service`, releases the temporary process lock and continues authorization in Telegram — you can disconnect from SSH." }
       ]},
-      { type: "raw", text: 'Use `.rich on` or `.rich off` for all system modules, or set `rich_mode` individually. Run `.reload Name` to reload from disk. Use `.ulm Name` to choose whether to keep saved data.\n\nFor database maintenance, see the [cleanup and recovery notes](Readme/3.1.0-checklist.md).' },
+      { type: "raw", text: 'Open `.rich` to toggle Rich messages for all system modules, or set `rich_mode` individually. Run `.reload Name` to reload from disk. Use `.ulm Name` to choose whether to keep saved data.\n\nFor database maintenance, see the [cleanup notes](Readme/3.1.0-checklist.md).' },
       { type: "block", key: "roadmap", title: "Roadmap — Feroku 3.1.0", body: [
         { type: "p", text: progressLine(cfg) }
       ]},
