@@ -193,7 +193,7 @@ class Settings(loader.Module):
                 parts = line.split("&&", 1)
                 alias_part, command_part = parts[0].strip(), parts[1].strip()
                 aliases = [a.strip().lower() for a in alias_part.split(",") if a.strip()]
-                return aliases, command_part
+                return (aliases, command_part) if aliases and command_part else None
             elif "," in line:
                 parts = [part.strip() for part in line.split(",")]
                 if parts:

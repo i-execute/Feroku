@@ -655,6 +655,13 @@ def _mark_method(mark: str, *args, **kwargs) -> typing.Callable[..., Command]:
 def command(*args, **kwargs):
     return _mark_method("is_command", *args, **kwargs)
 
+def command_aliases(handler):
+    aliases = getattr(handler, "aliases", None) or getattr(handler, "alias", None)
+    if isinstance(aliases, str):
+        return [aliases] if aliases else []
+    return [alias for alias in aliases or () if isinstance(alias, str) and alias]
+
+
 def guest_command(*args, **kwargs):
     return _mark_method("is_guest_handler", *args, **kwargs)
 
@@ -1226,19 +1233,10 @@ class Modules:
             return None
 
         for command_name, _command in self.commands.items():
-            aliases = []
-            if getattr(_command, "alias", None) and not (
-                aliases := getattr(_command, "aliases", None)
-            ):
-                aliases = [_command.alias]
-
-            if not aliases:
-                continue
-
             if any(
                 alias.lower() == _alias.lower()
                 and alias.lower() not in self._core_commands
-                for _alias in aliases
+                for _alias in command_aliases(_command)
             ):
                 return command_name
 

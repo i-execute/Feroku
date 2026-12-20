@@ -1,0 +1,211 @@
+import asyncio
+import inspect
+import unittest
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock, patch
+
+from feroku import loader, utils
+from feroku.database import Database
+from feroku.inline.types import InlineMessage
+
+
+class SystemCommands(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        before = set(asyncio.all_tasks())
+        self.client = SimpleNamespace(
+            tg_id=1,
+            feroku_me=SimpleNamespace(premium=True),
+            command_prefix=".",
+            add_event_handler=Mock(),
+            remove_event_handler=Mock(),
+            dispatcher=SimpleNamespace(
+                security=SimpleNamespace(owner=[], check=AsyncMock(return_value=True))
+            ),
+            get_entity=AsyncMock(return_value=None),
+        )
+        self.db = Database(self.client)
+        self.db.save = Mock(return_value=True)
+        self.registry = loader.Modules(self.client, self.db)
+        self.client.loader = self.registry
+        self.registry.check_security = AsyncMock(return_value=True)
+        loaded = await self.registry.register_all(no_external=True)
+        self.registry.send_config()
+        for module in loaded:
+            self.registry.register_commands(module)
+        self.tasks = set(asyncio.all_tasks()) - before
+
+    async def asyncTearDown(self):
+        for task in self.tasks:
+            task.cancel()
+        await asyncio.gather(*self.tasks, return_exceptions=True)
+
+    def test_aliases(self):
+        help_module = self.registry.commands["help"].__self__
+        for name, handler in self.registry.commands.items():
+            for alias in getattr(handler, "aliases", []):
+                with self.subTest(alias=alias):
+                    self.assertEqual(self.registry.dispatch(alias.upper())[1], handler)
+                    self.assertIn(alias, help_module.find_aliases(name))
+
+    async def test_commands(self):
+        registry = self.registry
+        expected = set(
+            "backup restore cfg exec e kill help helphide dlm lm reload ulm nuke ml layer restart owner alias prefix rich addalias delalias ping tr".split()
+        )
+        self.assertEqual(set(registry.commands), expected)
+        form = Mock(spec=InlineMessage)
+        form.edit = AsyncMock()
+        registry.inline.form = AsyncMock(return_value=form)
+        answer = AsyncMock()
+        media = AsyncMock()
+        restart = registry.commands["restart"].__self__
+        backup = registry.commands["backup"].__self__
+        backup._content_channel_id = 123
+        with (
+            patch.object(utils, "answer", answer),
+            patch.object(utils, "answer_with_media_fallback", media),
+            patch.object(
+                restart, "_fetch_release", autospec=True, return_value=("1.0", 200)
+            ),
+            patch.object(
+                restart, "_fetch_telegram_layer", autospec=True, return_value=200
+            ),
+            patch.object(
+                restart, "_fetch_tdlib_layer", autospec=True, return_value=200
+            ),
+            patch.object(restart, "_begin_restart", autospec=True),
+            patch.object(restart, "_queue_restart", autospec=True),
+            patch.object(
+                backup,
+                "_send_backup",
+                autospec=True,
+                return_value=(SimpleNamespace(id=42), 7),
+            ),
+        ):
+            for rich in (True, False):
+                for mod in registry.modules:
+                    mod.config["rich_mode"] = rich
+                for command in (
+                    sorted(expected)
+                    + [
+                        "help -c",
+                        "help -l",
+                        "addalias x &&",
+                        "addalias x ping",
+                        "alias",
+                        "delalias x",
+                        "prefix !",
+                        "helphide Config",
+                        "helphide Config",
+                        "restart invalid",
+                        "ulm Config",
+                        "kill invalid",
+                        "reload Config",
+                    ]
+                    + [
+                        cmd + " " + mod.name
+                        for mod in registry.modules
+                        for cmd in ("help", "cfg")
+                    ]
+                    + [
+                        f"cfg {mod.name} {key}"
+                        for mod in registry.modules
+                        for key in mod.config
+                    ]
+                ):
+                    with self.subTest(command=command, rich=rich):
+                        text = "." + command
+                        message = SimpleNamespace(
+                            message=text,
+                            raw_text=text,
+                            text=text,
+                            sender_id=1,
+                            client=self.client,
+                            out=True,
+                            is_reply=False,
+                            reply_to_msg_id=None,
+                            get_reply_message=AsyncMock(return_value=None),
+                            file=None,
+                            chat_id=1,
+                            id=1,
+                        )
+                        answer.return_value = media.return_value = message
+                        outputs = (answer, media, registry.inline.form)
+                        form.edit.reset_mock()
+                        for output in outputs:
+                            output.reset_mock()
+                        _, handler = registry.dispatch(command.split()[0])
+                        await handler(message)
+                        self.assertTrue(any(out.await_count for out in outputs))
+                        if command.startswith("cfg "):
+                            registry.inline.form.assert_awaited_once()
+                        if command == "addalias x &&":
+                            self.assertNotIn("x", registry.aliases)
+                        if command == "addalias x ping":
+                            self.assertEqual(
+                                registry.dispatch("x")[1], registry.commands["ping"]
+                            )
+                        if command == "delalias x":
+                            self.assertIsNone(registry.dispatch("x")[1])
+                        if command == "prefix !":
+                            self.assertEqual(self.client.command_prefix, "!")
+                        for request in (
+                            registry.inline.form.await_args_list
+                            + form.edit.await_args_list
+                        ):
+                            self.assertIsNotNone(
+                                registry.inline._validate_markup(
+                                    request.kwargs.get("reply_markup")
+                                )
+                            )
+                            for row in request.kwargs.get("reply_markup", []):
+                                for button in row if isinstance(row, list) else [row]:
+                                    if "handler" in button:
+                                        inspect.signature(button["handler"]).bind(
+                                            form,
+                                            "value",
+                                            *button.get("args", ()),
+                                            **button.get("kwargs", {}),
+                                        )
+                                    if "callback" in button:
+                                        inspect.signature(button["callback"]).bind(
+                                            form,
+                                            *button.get("args", ()),
+                                            **button.get("kwargs", {}),
+                                        )
+
+    async def test_execution_and_translation(self):
+        message = SimpleNamespace(
+            chat_id=1,
+            id=1,
+            to_id=1,
+            get_reply_message=AsyncMock(return_value=None),
+        )
+        executor = self.registry.commands["exec"].__self__
+        executor.config["LOAD_ALIASES"] = False
+        executor.config["FLOOD_WAIT_PROTECT"] = 0
+        translator = self.registry.commands["tr"].__self__
+        translated = SimpleNamespace(text="translated", entities=[])
+        translator._client = AsyncMock(
+            return_value=SimpleNamespace(result=[translated])
+        )
+        for rich in (True, False):
+            executor.config["rich_mode"] = translator.config["rich_mode"] = rich
+            for command, expected in (
+                ("e 6 * 7", "42"),
+                ("exec printf %s 123", "123</code>"),
+                ("tr en original", "translated"),
+            ):
+                with self.subTest(command=command, rich=rich):
+                    message.message = message.raw_text = "." + command
+                    handler = self.registry.dispatch(command.split()[0])[1]
+                    with (
+                        patch.object(utils, "answer", return_value=message) as answer,
+                        patch.object(
+                            utils, "answer_with_media_fallback", return_value=message
+                        ) as media,
+                    ):
+                        await handler(message)
+                        calls = media if rich else answer
+                        self.assertIn(expected, calls.await_args.args[1])
+                        self.assertFalse(executor.activecmds)

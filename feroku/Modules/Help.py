@@ -124,14 +124,7 @@ class Help(loader.Module):
         ]
 
     def find_aliases(self, command: str) -> list:
-        aliases = []
-        _command = self.allmodules.commands[command]
-        if getattr(_command, "alias", None) and not (
-            aliases := getattr(_command, "aliases", None)
-        ):
-            aliases = [_command.alias]
-
-        return aliases or []
+        return loader.command_aliases(self.allmodules.commands[command])
 
     async def modhelp(self, message: Message, args: str):
         exact = True
