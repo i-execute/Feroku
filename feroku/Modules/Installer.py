@@ -1454,44 +1454,7 @@ class Installer(loader.Module):
                     loader.remove_module_origins(self._db, [stored_name])
                     loader.set_module_origin(self._db, class_name, url)
                 continue
-            try:
-                source = await self._download_text(url)
-                class_name = loader.module_class_name(source)
-                if not class_name:
-                    raise ValueError("module class not found")
-                unloaded = {
-                    name.lower() for name in loader.get_unloaded_modules(self._db)
-                }
-                if {
-                    stored_name.lower(),
-                    class_name.lower(),
-                } & unloaded:
-                    loader.remove_module_origins(
-                        self._db,
-                        [stored_name, class_name],
-                        [url],
-                    )
-                    with contextlib.suppress(OSError):
-                        loader.remove_module_source(class_name)
-                    continue
-                installed = await self.load_module(
-                    source,
-                    None,
-                    name=class_name,
-                    origin=url,
-                    save_fs=True,
-                    _raise_install_errors=True,
-                    _clear_unloaded=False,
-                )
-                if installed and class_name != stored_name:
-                    loader.remove_module_origins(self._db, [stored_name])
-            except Exception as error:
-                logger.warning(
-                    "Failed to restore module %s from %s: %s",
-                    stored_name,
-                    url,
-                    error,
-                )
+            logger.info("Skipping missing local source for %s", stored_name)
 
     async def _update_modules(self):
         self._secure_boot = False

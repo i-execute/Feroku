@@ -9,7 +9,6 @@ import logging
 import os
 import zipfile
 import orjson
-import requests
 
 from pathlib import Path
 
@@ -143,40 +142,10 @@ class Backup(loader.Module):
 
         restored_lookup = {name.lower(): name for name in restored_classes}
         restored_origins = {}
-        fetched = skipped = 0
         for mod, url in links.items():
-            if mod.lower() in unloaded:
-                continue
             if class_name := restored_lookup.get(mod.lower()):
                 restored_origins[class_name] = url
-                continue
-            try:
-                response = await utils.run_sync(requests.get, url, timeout=30)
-                response.raise_for_status()
-                class_name = loader.module_class_name(response.content)
-                if not class_name:
-                    raise ValueError("module class not found")
-                if class_name.lower() in unloaded:
-                    continue
-                loader.save_module_source(response.content, class_name)
-                restored_classes.add(class_name)
-                restored_lookup[class_name.lower()] = class_name
-                restored_origins[class_name] = url
-                fetched += 1
-            except Exception as error:
-                skipped += 1
-                logger.warning(
-                    "restore: failed to fetch %s from %s: %s",
-                    mod,
-                    url,
-                    error,
-                )
         loader.set_module_origins(self._db, restored_origins)
-        logger.info(
-            "restore: fetched %d modules by url, %d failed",
-            fetched,
-            skipped,
-        )
 
     async def _send_backup(self, caption: str | None = None):
         caption = caption or self.strings["backupall_info"].format(

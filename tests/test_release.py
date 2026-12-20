@@ -36,3 +36,15 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(status, "ok")
         self.assertEqual(session.get.call_count, 2)
         self.assertEqual(session.post.call_args.kwargs["json"], {"supports_inline_queries": True})
+
+    async def test_no_download_on_boot(self):
+        from feroku.Modules.Installer import Installer
+        from feroku.database import Database
+
+        instance = Installer()
+        instance._db = Database(MagicMock())
+        instance._db["Installer"] = {"loaded_modules": {"Missing": "https://example.org/x.py"}}
+        instance.allmodules = SimpleNamespace(modules=[])
+        instance._download_text = AsyncMock()
+        await instance._load_stored_modules()
+        instance._download_text.assert_not_awaited()
