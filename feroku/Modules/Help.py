@@ -28,7 +28,7 @@ class Help(loader.Module):
         "hidden_shown": "<b>Help visibility updated</b>\n<blockquote>Hidden: {hidden}\nShown: {shown}</blockquote>",
         "all_header": "<b>Available {} modules</b>",
         "help_lib": "<b>Package</b> <code>{}</code> <b>is a library.</b>\n<b>Libraries do not have descriptions...</b>",
-        "offchats": "<a href=\"https://t.me/feroku_talks\"><b>Support chat</b></a>\n\n<a href=\"https://t.me/feroku_offtop\"><b>Offtop chat</b></a>\n\n<a href=\"https://t.me/feroku_ub\"><b>Official channel</b></a>",
+
         "show_preview_in_help": "Show # meta banner in help preview [module]",
         "core_notice": "<blockquote>Core module</blockquote>",
         "developer": "<b>Developer:</b> {}",
@@ -555,12 +555,4 @@ class Help(loader.Module):
             f"{reply}\n<blockquote expandable>{module_list}</blockquote>",
             file=banner,
             invert_media=self.config["invert_media"],
-        )
-
-    @loader.command()
-    async def support(self, message):
-        """Show Feroku support links."""
-        await utils.answer(
-            message,
-            self.strings["offchats"],
         )
