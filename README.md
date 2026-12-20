@@ -45,12 +45,7 @@
 </p>
 
 ```bash
-git clone https://github.com/i-execute/Feroku.git
-cd Feroku
-python3 -m venv venv
-source venv/bin/activate
-python3 -m pip install -r Storage/requirements.txt
-python3 -m feroku
+curl -fsSL https://raw.githubusercontent.com/i-execute/Feroku/develop/Storage/install.sh | bash
 ```
 
 <p align="center">

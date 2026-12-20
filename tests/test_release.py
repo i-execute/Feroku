@@ -135,3 +135,40 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(bytes(InputRichMessageHTML(text)))
         self.assertEqual(system_ui.developer_text('<a href="x">@Author</a>'), "@Author")
         self.assertEqual(system_ui.developer_text("https://t.me/Author"), "@Author")
+
+    def test_manager_local_sources(self):
+        import tempfile
+        from pathlib import Path
+        from feroku import tui
+
+        with tempfile.TemporaryDirectory() as root, patch.object(tui, "ROOT", Path(root)):
+            directory = Path(root, "Modules")
+            directory.mkdir()
+            for name in ("Active.py", "__init__.py", "notes.txt"):
+                (directory / name).touch()
+            self.assertEqual(tui.modules(), [directory / "Active.py"])
+            with patch.object(tui, "choose", side_effect=[0, 0, 1, None]), patch.object(
+                tui, "service", return_value="active"
+            ) as service:
+                tui.dashboard(MagicMock())
+                self.assertEqual(tui.modules(), [])
+                service.assert_any_call("restart")
+                self.assertEqual(len(list((directory / ".disabled").iterdir())), 1)
+
+    def test_credentials_preserve_bot(self):
+        import tempfile
+        import json
+        from pathlib import Path
+        from feroku import main, configurator
+
+        with tempfile.TemporaryDirectory() as root, patch.object(
+            main, "CONFIG_PATH", Path(root, "config.json")
+        ), patch.object(main, "_CONFIG_CACHE", None), patch.object(
+            main, "_CONFIG_MTIME_NS", None
+        ), patch("builtins.input", return_value="1234"), patch.object(
+            configurator, "getpass", return_value="a" * 32
+        ):
+            main.save_config_key("bot_token", "test-token")
+            configurator.api_config()
+            data = json.loads(main.CONFIG_PATH.read_text())
+            self.assertEqual(data, {"bot_token": "test-token", "api_id": 1234, "api_hash": "a" * 32})

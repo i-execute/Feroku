@@ -368,21 +368,21 @@
           "Linux with systemd (user units) recommended",
           "Python **3.10** or newer, Git",
           "Telegram API ID and API hash from [my.telegram.org](https://my.telegram.org)",
-          "A bot created with [@BotFather](https://t.me/BotFather) with **inline mode enabled**"
+          "A bot created with [@BotFather](https://t.me/BotFather)"
         ]},
-        { type: "p", text: "The bot token is entered in the terminal during setup. Feroku does not create a bot, open BotFather, enable inline mode, or restore the primary bot token from a backup." }
+        { type: "p", text: "Feroku enables inline mode automatically. If Telegram declines, enable it manually in BotFather." }
       ]},
       { type: "block", key: "install", title: "Installation", body: [
         { type: "p", text: "**Do not run Feroku as root** — the daemon install refuses euid 0 for security reasons, installs a user unit only and never calls `sudo`. Run everything below as a regular user:" }
       ]},
       { type: "code", lang: "bash", text:
-        "git clone https://github.com/i-execute/Feroku.git\ncd Feroku\npython3 -m venv venv\nsource venv/bin/activate\npython3 -m pip install -r Storage/requirements.txt\npython3 -m feroku" },
+        "curl -fsSL https://raw.githubusercontent.com/i-execute/Feroku/develop/Storage/install.sh | bash" },
       { type: "block", key: "setup", alt: "Setup", body: [
-        { type: "p", text: "Complete the terminal prompts in this order:" },
+        { type: "p", text: "Run `feroku` to manage the service and local modules. On first launch:" },
         { type: "ol", items: [
+          "Enter the **bot token**.",
           "Enter the Telegram **API ID**.",
           "Enter the Telegram **API hash**.",
-          "Enter the **bot token**.",
           "Open the bot in Telegram and send `/start` to receive your Telegram ID.",
           "Enter that Telegram ID in the terminal."
         ]},
