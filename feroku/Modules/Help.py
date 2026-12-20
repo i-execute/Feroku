@@ -309,7 +309,7 @@ class Help(loader.Module):
             )
             await utils.answer_with_media_fallback(
                 message,
-                rich_message=rich_message,
+                rich_message=system_ui.copy_codes(rich_message),
             )
             return
 
@@ -545,7 +545,7 @@ class Help(loader.Module):
             )
             await utils.answer_with_media_fallback(
                 message,
-                rich_message=rich_message,
+                rich_message=system_ui.copy_codes(rich_message),
             )
             return
 

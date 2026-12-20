@@ -202,7 +202,7 @@ class Tester(loader.Module):
         if self.config["rich_mode"]:
             await utils.answer_with_media_fallback(
                 message,
-                rich_message=placeholders_msg.replace("\r\n", "<br>").replace(
+                rich_message=system_ui.copy_codes(placeholders_msg).replace("\r\n", "<br>").replace(
                     "\n",
                     "<br>",
                 ),

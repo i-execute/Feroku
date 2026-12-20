@@ -19,6 +19,16 @@ def rich_option():
     )
 
 
+def copy_codes(text):
+    def replace(match):
+        value = html.unescape(match[1])
+        if not value or len(value) > 256:
+            return match[0]
+        return str(utils.button(value, copy_text=value))
+
+    return re.sub(r"<code>([^<>]+)</code>", replace, text)
+
+
 def developer_text(value):
     text = re.sub(r"<[^>]*>", "", value)
     text = re.sub(r"https?://(?:www\.)?t\.me/([a-zA-Z0-9_]+)/?", r"@\1", text)

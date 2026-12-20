@@ -124,3 +124,14 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
         logs._mod.config["rich_mode"] = False
         await logs._send_log("a", 9)
         self.assertEqual(sender.call_args.args, (7, "<code>a</code>"))
+
+    def test_rich_copy_and_mentions(self):
+        from feroku import system_ui
+        from telethon.tl.types import InputRichMessageHTML
+
+        text = system_ui.copy_codes("<code>12.5 ms</code> <code>.help</code>")
+        self.assertIn('type="copy_text" text="12.5 ms"', text)
+        self.assertIn('text=".help"', text)
+        self.assertTrue(bytes(InputRichMessageHTML(text)))
+        self.assertEqual(system_ui.developer_text('<a href="x">@Author</a>'), "@Author")
+        self.assertEqual(system_ui.developer_text("https://t.me/Author"), "@Author")
