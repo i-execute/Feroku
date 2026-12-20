@@ -17,7 +17,8 @@ import weakref
 from pathlib import Path
 
 from telethon import utils as tl_utils
-from telethon.tl.types import Message, PeerChannel, User
+from telethon.tl.functions.messages import GetForumTopicsByIDRequest
+from telethon.tl.types import ForumTopicDeleted, Message, PeerChannel, User
 
 from . import utils
 from ._compat_database import (
@@ -152,7 +153,7 @@ class Database(dict):
             )
             self.set("feroku.forums", "channel_id", int(content_channel.id))
 
-        for title, description, icon_emoji_id in (
+        topics = (
             (
                 "Logs",
                 " Inline logs and error reports will be stored here",
@@ -163,12 +164,20 @@ class Database(dict):
                 " Your Feroku backups will be stored here",
                 5386539973082129681,
             ),
-            (
-                "Assets",
-                " Module assets will be stored here",
-                5384573453586179042,
-            ),
-        ):
+        )
+        cached = self.get("feroku.forums", "forums_cache", {}).get("feroku-userbot", {})
+        ids = [cached.get(name) for name, _, _ in topics]
+        if all(isinstance(value, int) and value > 0 for value in ids):
+            result = await self._client(GetForumTopicsByIDRequest(peer=content_channel, topics=ids))
+            found = {topic.id: topic for topic in result.topics if not isinstance(topic, ForumTopicDeleted)}
+            if all(value in found for value in ids):
+                if all(
+                    member.id != self._client.loader.inline.bot_id
+                    for member in await self._client.get_participants(content_channel, limit=20)
+                ):
+                    await utils.invite_inline_bot(self._client, content_channel)
+                return content_channel
+        for title, description, icon_emoji_id in topics:
             await utils.asset_forum_topic(
                 self._client,
                 self,
@@ -176,7 +185,7 @@ class Database(dict):
                 title,
                 description,
                 icon_emoji_id,
-                invite_bot=True,
+                invite_bot=title == "Logs",
             )
 
         return content_channel

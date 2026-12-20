@@ -802,11 +802,21 @@ class Feroku:
 
         await self._add_dispatcher(client, modules, db)
 
-        await modules.register_all(None)
-        modules.send_config()
-        if not await modules.inline.register_manager():
+        async def register_sources():
+            await modules.register_all(None)
+            modules.send_config()
+
+        async def prepare_bot():
+            if not await modules.inline.register_manager():
+                return False
+            await db.ensure_content_channel()
+            return True
+
+        started = asyncio.get_running_loop().time()
+        ready, _ = await asyncio.gather(prepare_bot(), register_sources())
+        if not ready:
             return False
-        await db.ensure_content_channel()
+        logging.info("Bot, topics and sources ready in %.1fs", asyncio.get_running_loop().time() - started)
         await modules.send_ready()
         with contextlib.suppress(Exception):
             if restart_module := modules.lookup("Restart"):

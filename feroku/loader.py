@@ -747,33 +747,38 @@ class Modules:
     async def _junk_collector(self):
         while True:
             await asyncio.sleep(30)
-            commands = {}
-            inline_handlers = {}
-            callback_handlers = {}
-            watchers = []
-            for module in self.modules:
-                commands.update(module.feroku_commands)
-                inline_handlers.update(module.feroku_inline_handlers)
-                callback_handlers.update(module.feroku_callback_handlers)
-                watchers.extend(module.feroku_watchers.values())
+            self._refresh_handlers()
 
-            self.commands = commands
-            self.inline_handlers = inline_handlers
-            self.callback_handlers = callback_handlers
-            self.watchers = watchers
+    def _refresh_handlers(self):
+        commands = {}
+        inline_handlers = {}
+        callback_handlers = {}
+        watchers = []
+        for module in self.modules:
+            if not getattr(module, "_feroku_ready", False):
+                continue
+            commands.update(module.feroku_commands)
+            inline_handlers.update(module.feroku_inline_handlers)
+            callback_handlers.update(module.feroku_callback_handlers)
+            watchers.extend(module.feroku_watchers.values())
 
-            logger.debug(
-                (
-                    "Reloaded %s commands,"
-                    " %s inline handlers,"
-                    " %s callback handlers and"
-                    " %s watchers"
-                ),
-                len(self.commands),
-                len(self.inline_handlers),
-                len(self.callback_handlers),
-                len(self.watchers),
-            )
+        self.commands = commands
+        self.inline_handlers = inline_handlers
+        self.callback_handlers = callback_handlers
+        self.watchers = watchers
+
+        logger.debug(
+            (
+                "Reloaded %s commands,"
+                " %s inline handlers,"
+                " %s callback handlers and"
+                " %s watchers"
+            ),
+            len(self.commands),
+            len(self.inline_handlers),
+            len(self.callback_handlers),
+            len(self.watchers),
+        )
 
     async def register_all(
         self,
@@ -1188,6 +1193,7 @@ class Modules:
 
     async def complete_registration(self, instance: Module):
         instance.allmodules = self
+        instance._feroku_ready = False
         instance.internal_init()
 
         for module in self.modules:
@@ -1338,11 +1344,17 @@ class Modules:
             logger.exception("Failed to send mod config complete signal due to %s", e)
             raise
 
-    async def send_ready_one_wrapper(self, *args, **kwargs):
+    async def send_ready_one_wrapper(self, mod, **kwargs):
+        loop = asyncio.get_running_loop()
+        started = loop.time()
         try:
-            await self.send_ready_one(*args, **kwargs)
-        except Exception as e:
-            logger.exception("Failed to send mod init complete signal due to %s", e)
+            await self.send_ready_one(mod, **kwargs)
+        except Exception:
+            logger.exception("Initialization failed for %s", type(mod).__name__)
+        finally:
+            elapsed = loop.time() - started
+            if elapsed >= 3:
+                logger.warning("Slow client_ready: %s took %.1fs", type(mod).__name__, elapsed)
 
     async def send_inline_ready_one(self, mod: Module):
         try:
@@ -1354,15 +1366,16 @@ class Modules:
         if not (self._ready_sent and self.inline.init_complete):
             return
         await asyncio.gather(
-            *[self.send_inline_ready_one(mod) for mod in self.modules.copy()]
+            *[self.send_inline_ready_one(mod) for mod in self.modules.copy()
+              if getattr(mod, "_feroku_ready", True)]
         )
 
     async def send_ready(self):
-        await asyncio.gather(
-            *[self.send_ready_one_wrapper(mod) for mod in self.modules]
-        )
         self._ready_sent = True
-        await self.send_inline_ready()
+        await asyncio.gather(
+            *(self.send_ready_one_wrapper(mod) for mod in self.modules.copy())
+        )
+        self._initial_registration = False
 
     async def send_ready_one(
         self,
@@ -1409,6 +1422,9 @@ class Modules:
             self.modules.remove(mod)
             raise
 
+        if mod not in self.modules or getattr(mod, "_unloading", False):
+            return
+
         for _, method in utils.iter_attrs(mod):
             if isinstance(method, InfiniteLoop):
                 setattr(method, "module_instance", mod)
@@ -1426,13 +1442,7 @@ class Modules:
         self.register_watchers(mod)
         self.register_raw_handlers(mod)
         self.register_bot_update_handlers(mod)
-        if not mod.__origin__.startswith("<core"):
-            from .maintenance import remember_keys
-
-            try:
-                remember_keys(self._db, mod)
-            except Exception:
-                logger.warning("Unable to record module key history", exc_info=True)
+        mod._feroku_ready = True
         self.emit_activity("module_loaded", module=type(mod).__name__)
 
         if self._ready_sent and self.inline.init_complete:

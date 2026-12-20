@@ -310,7 +310,8 @@ class InlineManager(
         self._register_builtin_handlers()
         self._cleaner_task = asyncio.ensure_future(self._cleaner())
         self.init_complete = True
-        asyncio.ensure_future(self._allmodules.send_inline_ready())
+        if getattr(self._allmodules, "_ready_sent", False):
+            asyncio.ensure_future(self._allmodules.send_inline_ready())
         return True
 
     async def stop(self):
