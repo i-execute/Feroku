@@ -1161,6 +1161,22 @@ class Installer(loader.Module):
 
         return True
 
+    @loader.command()
+    async def reload(self, message: Message):
+        """<module> - Reload an installed module from local source."""
+        name = (utils.get_args_raw(message) or "").strip()
+        instance = self.lookup(name) if name else None
+        if not instance or instance not in self.allmodules.modules or self._is_core_module(instance):
+            await utils.answer(message, "<b>Specify an installed external module.</b>")
+            return
+        try:
+            await self.allmodules.reload_local(instance)
+        except Exception:
+            logger.exception("Local reload failed")
+            await utils.answer(message, "<b>Reload failed.</b> Local source retained.")
+            return
+        await utils.answer(message, f"<b>Reloaded</b> <code>{utils.escape_html(name)}</code>")
+
     @loader.command(aliases=["unloadmod"])
     async def ulm(self, message: Message):
         """<module> - Unload external modules by name."""

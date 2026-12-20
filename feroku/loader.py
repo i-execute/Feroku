@@ -1458,10 +1458,39 @@ class Modules:
             name,
         )
 
-    async def unload_module(self, classname: str) -> list[str]:
+    async def reload_local(self, module: Module):
+        if module not in self.modules or module.__origin__.startswith("<core"):
+            raise ValueError("An installed external module is required")
+        name = type(module).__name__
+        path = MODULES_PATH / f"{name}.py"
+        if path.is_symlink() or not path.is_file():
+            raise FileNotFoundError(name)
+        source = path.read_text(encoding="utf-8")
+        if module_class_name(source) != name:
+            raise ValueError("Module class changed")
+        compile(source, str(path), "exec")
+        module_name = type(module).__module__
+        spec = importlib.machinery.ModuleSpec(
+            module_name, StringLoader(source, str(path)), origin=str(path)
+        )
+        await self.unload_module(name, reloading=module)
+        fresh = await self.register_module(spec, module_name, module.__origin__)
+        try:
+            self.send_config_one(fresh)
+            await self.send_ready_one(fresh, no_self_unload=True)
+        except Exception:
+            if fresh not in self.modules:
+                self.modules.append(fresh)
+            await self.unload_module(name, reloading=fresh)
+            raise
+        return fresh
+
+    async def unload_module(self, classname: str, *, reloading=None) -> list[str]:
         worked = []
 
         for module in self.modules.copy():
+            if reloading is not None and module is not reloading:
+                continue
             if classname.lower() not in (
                 module.name.lower(),
                 module.__class__.__name__.lower(),
@@ -1478,14 +1507,15 @@ class Modules:
             if isinstance(module.name, str):
                 origin_names.append(module.name)
             worked.append(name)
-            try:
-                mark_modules_unloaded(self._db, [name])
-            except Exception:
-                logger.exception("Failed to persist unload marker for %s", name)
-            try:
-                remove_module_origins(self._db, origin_names, [origin])
-            except Exception:
-                logger.exception("Failed to remove module origins for %s", name)
+            if reloading is None:
+                try:
+                    mark_modules_unloaded(self._db, [name])
+                except Exception:
+                    logger.exception("Failed to persist unload marker for %s", name)
+                try:
+                    remove_module_origins(self._db, origin_names, [origin])
+                except Exception:
+                    logger.exception("Failed to remove module origins for %s", name)
 
             logger.debug("Removing module %s for unload", module)
             self.modules.remove(module)
@@ -1533,6 +1563,10 @@ class Modules:
                         name,
                     )
 
+            if reloading is not None:
+                if cancelled_error is not None:
+                    raise cancelled_error
+                continue
             try:
                 for path in remove_module_source(name):
                     logger.debug("Removed %s file at path %s", name, path)
