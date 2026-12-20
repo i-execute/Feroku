@@ -374,6 +374,8 @@ class LocalDemo(loader.Module):
         db["Example"] = {"old": 1, "keep": 2, "unknown": 3}
         module.__source__ = "self.get(dynamic_key)"
         self.assertEqual(maintenance.clean_database(db, registry), 0)
+        module.__source__ = 'self._db["Example"]["keep"]'
+        self.assertEqual(maintenance.clean_database(db, registry), 0)
         db["Shared"] = {"live": 1, "old": 2}
         module.__source__ = 'self.get("keep"); self._db.get("Shared", "live"); key = f"chat_{uid}"; self.set(key, 1)'
         db["Example"]["chat_1"] = 42

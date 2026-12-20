@@ -56,7 +56,16 @@ def _scan(module, fields, patterns, opaque):
                     assignments[ast.unparse(target)].append(node.value)
         elif isinstance(node, ast.FunctionDef) and len(node.body) == 1 and isinstance(node.body[0], ast.Return):
             returns["self." + node.name] = node.body[0].value
+    databases = ("self.db", "self._db", "db", "database", "self.database")
     for call in ast.walk(tree):
+        if isinstance(call, ast.Subscript) and isinstance(call.value, (ast.Name, ast.Attribute)):
+            if ast.unparse(call.value) in databases:
+                raw = _literal(call.slice, constants) or owners.get(ast.unparse(call.slice))
+                if raw:
+                    opaque.add(resolve_database_owner(raw))
+                else:
+                    opaque.update((owner, resolve_database_owner(public)))
+            continue
         if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Attribute):
             continue
         if call.func.attr not in ("get", "set", "pointer", "setdefault", "pop"):
@@ -67,7 +76,7 @@ def _scan(module, fields, patterns, opaque):
         if obj == "self":
             target = owner
             key = _field(call, 0, "key")
-        elif obj in ("self.db", "self._db", "db", "database", "self.database"):
+        elif obj in databases:
             node = _field(call, 0, "owner")
             raw = _literal(node, constants) or (owners.get(ast.unparse(node)) if node else None)
             if not raw:
