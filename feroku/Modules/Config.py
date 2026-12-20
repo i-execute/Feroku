@@ -359,7 +359,7 @@ class Config(loader.Module):
                 *(
                     [
                         {
-                            "text": f" {self.strings['set']} `False`",
+                            "text": f" {self.strings['set']} False",
                             "callback": self.inline__set_bool,
                             "args": (mod, option, False),
                             "kwargs": {"obj_type": obj_type},
@@ -368,7 +368,7 @@ class Config(loader.Module):
                     if self.lookup(mod).config[option]
                     else [
                         {
-                            "text": f" {self.strings['set']} `True`",
+                            "text": f" {self.strings['set']} True",
                             "callback": self.inline__set_bool,
                             "args": (mod, option, True),
                             "kwargs": {"obj_type": obj_type},
