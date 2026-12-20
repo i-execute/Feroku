@@ -619,7 +619,20 @@ class Restart(loader.Module):
     @loader.owner
     @loader.command()
     async def restart(self, message: Message):
-        """Restart Feroku immediately."""
+        """[f] - Restart, optionally cleaning removed modules and obsolete settings."""
+        arg = (utils.get_args_raw(message) or "").strip().casefold()
+        if arg not in ("", "f"):
+            await utils.answer(message, "<code>restart [f]</code>")
+            return
+        if arg == "f":
+            from ..maintenance import clean_database
+
+            try:
+                clean_database(self._db, self.allmodules)
+            except Exception:
+                logger.exception("Cleanup aborted")
+                await utils.answer(message, "<b>Cleanup failed. Restart cancelled.</b>")
+                return
         status = await utils.answer(message, self.strings["restarting"])
         self._begin_restart(status)
         self._queue_restart()

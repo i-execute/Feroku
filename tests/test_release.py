@@ -76,3 +76,37 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
                 with zipfile.ZipFile(io.BytesIO(outer.read("mods.zip"))) as inner:
                     self.assertEqual(set(inner.namelist()), {"Active.py", "db_mods.json"})
                     self.assertEqual(list(json.loads(inner.read("db_mods.json"))), ["Active"])
+
+    def test_selective_cleanup_and_recovery(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from feroku import loader, maintenance
+        from feroku.database import Database
+
+        db = Database(MagicMock())
+        db["Installer"] = {"unloaded_modules": ["Gone", "Live", "Broken"]}
+        db["Gone"] = {"private": 1}
+        db["GoneExtra"] = {"keep": True}
+        db["Broken"] = {"keep": True}
+        db["Live"] = {"__config__": {"new": 1, "old": 2}, "dynamic": 3, "legacy": 5}
+        live = type("Live", (), {"__obsolete_db_keys__": ("legacy",)})()
+        live.config = loader.ModuleConfig(loader.ConfigValue("new", 0))
+        registry = SimpleNamespace(modules=[live], libraries=[])
+        with tempfile.TemporaryDirectory() as root, patch.object(loader, "MODULES_PATH", Path(root)):
+            Path(root, "Broken.py").touch()
+            db._db_file = Path(root, "db.json")
+            db.save = MagicMock(return_value=False)
+            old = dict(db)
+            with self.assertRaises(OSError):
+                maintenance.clean_database(db, registry)
+            self.assertEqual(dict(db), old)
+            db.save.return_value = True
+            self.assertEqual(maintenance.clean_database(db, registry), 2)
+            self.assertNotIn("Gone", db)
+            self.assertIn("GoneExtra", db)
+            self.assertIn("Broken", db)
+            self.assertEqual(db["Live"], {"__config__": {"new": 1}, "dynamic": 3})
+            for snapshot in Path(root, ".feroku-recovery").glob("*"):
+                self.assertEqual(json.loads(snapshot.read_text()), old)
+                self.assertEqual(snapshot.stat().st_mode & 0o777, 0o600)

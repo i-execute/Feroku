@@ -52,3 +52,4 @@ feroku.log.*
 venv/
 venv/
 /graphify-out/
+.feroku-recovery/
