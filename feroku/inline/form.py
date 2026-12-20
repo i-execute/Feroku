@@ -125,7 +125,9 @@ class Form(InlineUnit):
             return False
 
         text = self.sanitise_text(text)
-        needs_premium_emoji_pre_edit = self._needs_premium_emoji_pre_edit(text)
+        needs_premium_emoji_pre_edit = self._needs_premium_emoji_pre_edit(
+            rich_message if isinstance(rich_message, str) else getattr(rich_message, "html", text)
+        )
 
         if not isinstance(silent, bool):
             logger.error(
@@ -522,7 +524,7 @@ class Form(InlineUnit):
             inline_query.answer = answer_with_caption_position
         try:
             match True:
-                case _ if any(
+                case _ if not form.get("premium_emoji_pre_edit") and any(
                     key in form for key in ("rich_message", "rich_html", "markdown")
                 ):
                     rich_value = form.get("rich_message", form.get("rich_html"))

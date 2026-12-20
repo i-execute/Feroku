@@ -293,12 +293,19 @@ class TelethonBot:
 
         markup = self._build_reply_markup(reply_markup)
         rich_input = self._rich_input(html, markdown, rich_message)
-        fallback_text = self._rich_fallback_text(html, markdown, rich_message)
+        entities = None
+        if inline_message_id is not None and isinstance(rich_input, InputRichMessageHTML):
+            fallback_text, parsed = html_parser.parse(rich_input.html)
+            fallback_text = fallback_text or " "
+            entities = [e for e in parsed if isinstance(e, types.MessageEntityCustomEmoji)] or None
+        else:
+            fallback_text = self._rich_fallback_text(html, markdown, rich_message)
         if inline_message_id is not None:
             inline_id = self._coerce_inline_message_id(inline_message_id)
             request = EditInlineBotMessageRequest(
                 id=inline_id,
                 message=fallback_text,
+                entities=entities,
                 no_webpage=True,
                 rich_message=rich_input,
                 reply_markup=markup,
