@@ -475,7 +475,7 @@ class Executor(loader.Module):
         form = getattr(message, "form", {})
         if not isinstance(form, dict):
             form = {}
-        chat_id = getattr(message, "chat_id", None) or form.get("chat")
+        chat_id = getattr(message, "chat_id", None) or form.get("peer_id") or form.get("chat")
         message_id = (
             getattr(message, "id", None)
             or getattr(message, "message_id", None)

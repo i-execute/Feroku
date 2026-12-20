@@ -402,6 +402,7 @@ class Form(InlineUnit):
         await self._units[unit_id]["future"].wait()
         del self._units[unit_id]["future"]
 
+        self._units[unit_id]["peer_id"] = getattr(m, "chat_id", None)
         self._units[unit_id]["chat"] = utils.get_chat_id(m)
         self._units[unit_id]["message_id"] = m.id
 
