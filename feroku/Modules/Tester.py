@@ -200,8 +200,8 @@ class Tester(loader.Module):
             placeholders_msg = ""
 
         if self.config["rich_mode"]:
-            await utils.answer_with_media_fallback(
-                message,
+            await system_ui.answer(
+                self, message, placeholders_msg,
                 rich_message=system_ui.copy_codes(placeholders_msg).replace("\r\n", "<br>").replace(
                     "\n",
                     "<br>",

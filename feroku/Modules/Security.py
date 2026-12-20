@@ -52,7 +52,7 @@ class Security(loader.Module):
         ),
         "invalid_user": (
             "<b>User not found</b>\n"
-            "<blockquote>Reply to a user or enter a Telegram ID or username.</blockquote>"
+            "<blockquote>Reply to a user message with the owner command.</blockquote>"
         ),
         "invalid_bot": (
             "<b>Unsupported account</b>\n"
@@ -97,7 +97,6 @@ class Security(loader.Module):
         "close": "Close",
         "previous": "Previous",
         "next": "Next",
-        "input_user": "Enter Telegram ID or username",
         "input_prefix": "Enter one-symbol prefix",
         "loading": "<b>Opening owner access management</b>",
         "unavailable": "Unavailable account",

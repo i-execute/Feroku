@@ -559,7 +559,7 @@ class Installer(loader.Module):
             if not utils.check_url(url):
                 await system_ui.answer(self, message, self.strings["no_module"])
                 return
-            await system_ui.answer(self,
+            message = await system_ui.answer(self,
                 message,
                 self.strings["installing"].format(utils.escape_html(url)),
             )
@@ -585,7 +585,7 @@ class Installer(loader.Module):
             )
             if not module:
                 continue
-            await system_ui.answer(self,
+            message = await system_ui.answer(self,
                 message,
                 self.strings["installing"].format(
                     utils.escape_html(module["name"])
@@ -620,9 +620,8 @@ class Installer(loader.Module):
             await system_ui.answer(self, message, self.strings["provide_module"])
             return
 
-        await system_ui.answer(self, message, self.strings["loading_module_via_file"])
-
         doc = await msg.download_media(bytes)
+        message = await system_ui.answer(self, message, self.strings["loading_module_via_file"])
 
         try:
             doc = doc.decode()
@@ -1485,8 +1484,6 @@ class Installer(loader.Module):
         if not (args := utils.get_args_raw(message)):
             await system_ui.answer(self, message, self.strings["args"])
             return
-
-        await system_ui.answer(self, message, self.strings["ml_load_module"])
 
         exact = True
         if not (
