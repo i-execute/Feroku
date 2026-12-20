@@ -47,7 +47,9 @@ def render(text):
 async def edit(module, call, text=None, reply_markup=None, **kwargs):
     if module.config["rich_mode"] and isinstance(call, InlineMessage) and text:
         try:
-            return await call.edit(rich_html=render(text), reply_markup=reply_markup, **kwargs)
+            return await call.edit(
+                rich_html=render(text), reply_markup=reply_markup, **kwargs
+            )
         except RPCError:
             logger.debug("Rich edit rejected", exc_info=True)
     return await call.edit(text, reply_markup=reply_markup, **kwargs)
@@ -61,11 +63,17 @@ async def form(module, text, message, reply_markup=None, **kwargs):
                 unit[field] = kwargs[field]
         await edit(module, message, text, reply_markup=reply_markup)
         return message
-    media = any(kwargs.get(k) for k in ("photo", "file", "gif", "audio", "video", "location"))
+    media = any(
+        kwargs.get(k) for k in ("photo", "file", "gif", "audio", "video", "location")
+    )
     if module.config["rich_mode"] and not media:
         try:
             result = await module.inline.form(
-                text, message, reply_markup=reply_markup, rich_message=render(text), **kwargs
+                text,
+                message,
+                reply_markup=reply_markup,
+                rich_message=render(text),
+                **kwargs,
             )
             if result:
                 return result
@@ -78,10 +86,17 @@ async def answer(module, message, response="", *, rich_message=None, **kwargs):
     if isinstance(message, InlineMessage) and isinstance(response, str):
         await edit(module, message, rich_message or response, **kwargs)
         return message
-    if module.config["rich_mode"] and isinstance(response, str) and not kwargs.get("file"):
+    if (
+        module.config["rich_mode"]
+        and isinstance(response, str)
+        and not kwargs.get("file")
+    ):
         try:
             result = await utils.answer_with_media_fallback(
-                message, response, rich_message=rich_message or render(response), **kwargs
+                message,
+                response,
+                rich_message=rich_message or render(response),
+                **kwargs,
             )
             if result:
                 return result

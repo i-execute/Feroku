@@ -14,8 +14,11 @@ UNIT = "feroku.service"
 
 def modules():
     return sorted(
-        path for path in (ROOT / "Modules").glob("*.py")
-        if path.is_file() and not path.is_symlink() and path.stem.isidentifier()
+        path
+        for path in (ROOT / "Modules").glob("*.py")
+        if path.is_file()
+        and not path.is_symlink()
+        and path.stem.isidentifier()
         and not path.name.startswith("_")
     )
 
@@ -50,7 +53,9 @@ def service(action):
     try:
         result = subprocess.run(
             ["systemctl", "--user", action, UNIT],
-            capture_output=True, text=True, timeout=30
+            capture_output=True,
+            text=True,
+            timeout=30,
         )
         if result.returncode == 0:
             return result.stdout.strip() or "Completed"
@@ -58,15 +63,22 @@ def service(action):
             return result.stdout.strip() or "unavailable"
         if action == "stop":
             raise OSError(result.stderr.strip() or "Unable to stop service")
-        if "Failed to connect" not in result.stderr and "not found" not in result.stderr:
+        if (
+            "Failed to connect" not in result.stderr
+            and "not found" not in result.stderr
+        ):
             raise OSError(result.stderr.strip() or "Service failed")
     except FileNotFoundError:
         if action not in ("start", "restart"):
             return "unavailable"
     with (ROOT / "feroku.log").open("a") as log:
         proc = subprocess.Popen(
-            [sys.executable, "-m", "feroku"], cwd=ROOT, start_new_session=True,
-            stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT
+            [sys.executable, "-m", "feroku"],
+            cwd=ROOT,
+            start_new_session=True,
+            stdin=subprocess.DEVNULL,
+            stdout=log,
+            stderr=subprocess.STDOUT,
         )
     (ROOT / "sessions/.daemon.pid").write_text(str(proc.pid))
     return f"Started (PID {proc.pid})"
@@ -91,11 +103,14 @@ def choose(screen, title, rows, status, note=""):
         line(3, f"Service   {status}      Local modules   {len(modules())}")
         count = max(1, (height - 10) // 2)
         first = max(0, selected - count + 1)
-        for index, (label, hint) in enumerate(rows[first:first + count], first):
+        for index, (label, hint) in enumerate(rows[first : first + count], first):
             y = 5 + (index - first) * 2
             active = index == selected
-            line(y, ((" > " if active else "   ") + label).ljust(width),
-                 curses.A_REVERSE | curses.A_BOLD if active else 0)
+            line(
+                y,
+                ((" > " if active else "   ") + label).ljust(width),
+                curses.A_REVERSE | curses.A_BOLD if active else 0,
+            )
             line(y + 1, "   " + hint, curses.A_DIM)
         line(height - 4, note, accent)
         line(height - 3, "─" * width, accent)
@@ -122,14 +137,23 @@ def dashboard(screen):
     while True:
         try:
             status = service("is-active")
-            choice = choose(screen, "Userbot", [
-                ("Installed modules", "View local sources or remove one and restart"),
-                ("Restart", "Reload the userbot from disk"),
-                ("Start", "Launch the background service"),
-                ("Stop", "Keep sessions and settings"),
-                ("Refresh", "Check service status"),
-                ("Exit", "Leave Feroku running"),
-            ], status, note)
+            choice = choose(
+                screen,
+                "Userbot",
+                [
+                    (
+                        "Installed modules",
+                        "View local sources or remove one and restart",
+                    ),
+                    ("Restart", "Reload the userbot from disk"),
+                    ("Start", "Launch the background service"),
+                    ("Stop", "Keep sessions and settings"),
+                    ("Refresh", "Check service status"),
+                    ("Exit", "Leave Feroku running"),
+                ],
+                status,
+                note,
+            )
             note = ""
             if choice in (None, 5):
                 return
@@ -138,14 +162,24 @@ def dashboard(screen):
                 if not files:
                     note = "No external modules installed"
                     continue
-                index = choose(screen, "Modules", [(p.stem, p.name) for p in files], status)
+                index = choose(
+                    screen, "Modules", [(p.stem, p.name) for p in files], status
+                )
                 if index is None:
                     continue
                 path = files[index]
-                confirm = choose(screen, path.stem, [
-                    ("Cancel", "Keep this module installed"),
-                    ("Remove and restart", "Keep data and move source to .disabled"),
-                ], status)
+                confirm = choose(
+                    screen,
+                    path.stem,
+                    [
+                        ("Cancel", "Keep this module installed"),
+                        (
+                            "Remove and restart",
+                            "Keep data and move source to .disabled",
+                        ),
+                    ],
+                    status,
+                )
                 if confirm == 1:
                     target = path.parent / ".disabled"
                     target.mkdir(mode=0o700, exist_ok=True)
@@ -154,7 +188,9 @@ def dashboard(screen):
             elif choice in (1, 2, 3):
                 note = service(("restart", "start", "stop")[choice - 1])
         except (OSError, subprocess.SubprocessError) as error:
-            note = str(error).splitlines()[0][:75] if str(error) else "Service unavailable"
+            note = (
+                str(error).splitlines()[0][:75] if str(error) else "Service unavailable"
+            )
             if isinstance(error, subprocess.TimeoutExpired):
                 raise
 
@@ -164,7 +200,9 @@ def main():
     os.umask(0o077)
     config_path = ROOT / "config.json"
     config = json.loads(config_path.read_text()) if config_path.exists() else {}
-    if not all(config.get(key) for key in ("bot_token", "api_id", "api_hash", "owner_id")):
+    if not all(
+        config.get(key) for key in ("bot_token", "api_id", "api_hash", "owner_id")
+    ):
         print("\033[1;36mFEROKU   /   Welcome to Feroku Userbot\033[0m")
         print("Bot token   >   API ID and hash   >   Telegram authorization\n")
         os.execv(sys.executable, [sys.executable, "-m", "feroku"])

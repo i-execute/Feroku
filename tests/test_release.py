@@ -9,14 +9,18 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
     def test_input_cycles(self):
         for cycle in ("ABXY", "↑↓←→"):
             self.assertEqual(_input_title_symbol(0, cycle), "")
-            self.assertEqual("".join(_input_title_symbol(i, cycle) for i in range(1, 9)), cycle * 2)
+            self.assertEqual(
+                "".join(_input_title_symbol(i, cycle) for i in range(1, 9)), cycle * 2
+            )
 
     def test_sudo_reply_identity(self):
         from feroku.Modules.Executor import Executor
 
         keys = set()
         for peer in (123, -123, -1000000000123):
-            form = SimpleNamespace(form={"peer_id": peer, "chat": 123, "message_id": 42})
+            form = SimpleNamespace(
+                form={"peer_id": peer, "chat": 123, "message_id": 42}
+            )
             reply = SimpleNamespace(chat_id=peer, id=42)
             self.assertEqual(Executor._message_key(form), Executor._message_key(reply))
             keys.add(Executor._message_key(form))
@@ -26,17 +30,26 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
         from feroku import main
 
         session = MagicMock()
-        session.get.return_value.__aenter__.return_value.json = AsyncMock(side_effect=[
-            {"ok": True, "result": {"is_bot": True, "supports_inline_queries": state}}
-            for state in (False, True)
-        ])
-        session.post.return_value.__aenter__.return_value.json = AsyncMock(return_value={"ok": True})
+        session.get.return_value.__aenter__.return_value.json = AsyncMock(
+            side_effect=[
+                {
+                    "ok": True,
+                    "result": {"is_bot": True, "supports_inline_queries": state},
+                }
+                for state in (False, True)
+            ]
+        )
+        session.post.return_value.__aenter__.return_value.json = AsyncMock(
+            return_value={"ok": True}
+        )
         with patch.object(main.aiohttp, "ClientSession") as client:
             client.return_value.__aenter__.return_value = session
             status = await main.feroku._check_bot_token("123456789:" + "a" * 35)
         self.assertEqual(status, "ok")
         self.assertEqual(session.get.call_count, 2)
-        self.assertEqual(session.post.call_args.kwargs["json"], {"supports_inline_queries": True})
+        self.assertEqual(
+            session.post.call_args.kwargs["json"], {"supports_inline_queries": True}
+        )
 
     async def test_no_download_on_boot(self):
         from feroku.Modules.Installer import Installer
@@ -44,7 +57,9 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
 
         instance = Installer()
         instance._db = Database(MagicMock())
-        instance._db["Installer"] = {"loaded_modules": {"Missing": "https://example.org/x.py"}}
+        instance._db["Installer"] = {
+            "loaded_modules": {"Missing": "https://example.org/x.py"}
+        }
         instance.allmodules = SimpleNamespace(modules=[])
         instance._download_text = AsyncMock()
         await instance._load_stored_modules()
@@ -62,21 +77,36 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
 
         backup = Backup()
         backup._db = Database(MagicMock())
-        backup._db["Installer"] = {"unloaded_modules": ["Gone"], "loaded_modules": {
-            name: "https://example.org/" + name + ".py" for name in ("Active", "Gone", "Missing")
-        }}
+        backup._db["Installer"] = {
+            "unloaded_modules": ["Gone"],
+            "loaded_modules": {
+                name: "https://example.org/" + name + ".py"
+                for name in ("Active", "Gone", "Missing")
+            },
+        }
         backup._db["Gone"] = {"value": 1}
-        backup.allmodules = SimpleNamespace(modules=[type("Active", (), {"__origin__": "<file>"})()])
-        with tempfile.TemporaryDirectory() as root, patch.object(loader, "MODULES_PATH", Path(root)):
+        backup.allmodules = SimpleNamespace(
+            modules=[type("Active", (), {"__origin__": "<file>"})()]
+        )
+        with (
+            tempfile.TemporaryDirectory() as root,
+            patch.object(loader, "MODULES_PATH", Path(root)),
+        ):
             for name in ("Active", "Gone", "Inactive"):
-                Path(root, name + ".py").write_text(f"class {name}(loader.Module): pass")
+                Path(root, name + ".py").write_text(
+                    f"class {name}(loader.Module): pass"
+                )
             with zipfile.ZipFile(backup._build_archive()) as outer:
                 database = json.loads(outer.read("db.json"))
                 self.assertNotIn("Gone", database)
                 self.assertIn("Gone", backup._db)
                 with zipfile.ZipFile(io.BytesIO(outer.read("mods.zip"))) as inner:
-                    self.assertEqual(set(inner.namelist()), {"Active.py", "db_mods.json"})
-                    self.assertEqual(list(json.loads(inner.read("db_mods.json"))), ["Active"])
+                    self.assertEqual(
+                        set(inner.namelist()), {"Active.py", "db_mods.json"}
+                    )
+                    self.assertEqual(
+                        list(json.loads(inner.read("db_mods.json"))), ["Active"]
+                    )
 
     def test_selective_cleanup_and_recovery(self):
         import json
@@ -94,7 +124,10 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
         live = type("Live", (), {"__obsolete_db_keys__": ("legacy",)})()
         live.config = loader.ModuleConfig(loader.ConfigValue("new", 0))
         registry = SimpleNamespace(modules=[live], libraries=[])
-        with tempfile.TemporaryDirectory() as root, patch.object(loader, "MODULES_PATH", Path(root)):
+        with (
+            tempfile.TemporaryDirectory() as root,
+            patch.object(loader, "MODULES_PATH", Path(root)),
+        ):
             Path(root, "Broken.py").touch()
             db._db_file = Path(root, "db.json")
             db.save = MagicMock(return_value=False)
@@ -117,10 +150,15 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
 
         logs = TelegramLogsHandler([], 10)
         sender = AsyncMock()
-        logs._mod = SimpleNamespace(config={"rich_mode": True}, logchat=7,
-                                    inline=SimpleNamespace(bot=SimpleNamespace(send_message=sender)))
+        logs._mod = SimpleNamespace(
+            config={"rich_mode": True},
+            logchat=7,
+            inline=SimpleNamespace(bot=SimpleNamespace(send_message=sender)),
+        )
         await logs._send_log("a < b & c", 9)
-        self.assertEqual(sender.call_args.kwargs["rich_message"], "<pre>a &lt; b &amp; c</pre>")
+        self.assertEqual(
+            sender.call_args.kwargs["rich_message"], "<pre>a &lt; b &amp; c</pre>"
+        )
         self.assertEqual(sender.call_args.kwargs["message_thread_id"], 9)
         logs._mod.config["rich_mode"] = False
         await logs._send_log("a", 9)
@@ -142,15 +180,19 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
         from pathlib import Path
         from feroku import tui
 
-        with tempfile.TemporaryDirectory() as root, patch.object(tui, "ROOT", Path(root)):
+        with (
+            tempfile.TemporaryDirectory() as root,
+            patch.object(tui, "ROOT", Path(root)),
+        ):
             directory = Path(root, "Modules")
             directory.mkdir()
             for name in ("Active.py", "__init__.py", "notes.txt"):
                 (directory / name).touch()
             self.assertEqual(tui.modules(), [directory / "Active.py"])
-            with patch.object(tui, "choose", side_effect=[0, 0, 1, None]), patch.object(
-                tui, "service", return_value="active"
-            ) as service:
+            with (
+                patch.object(tui, "choose", side_effect=[0, 0, 1, None]),
+                patch.object(tui, "service", return_value="active") as service,
+            ):
                 tui.dashboard(MagicMock())
                 self.assertEqual(tui.modules(), [])
                 service.assert_any_call("restart")
@@ -162,17 +204,20 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
         from pathlib import Path
         from feroku import main, configurator
 
-        with tempfile.TemporaryDirectory() as root, patch.object(
-            main, "CONFIG_PATH", Path(root, "config.json")
-        ), patch.object(main, "_CONFIG_CACHE", None), patch.object(
-            main, "_CONFIG_MTIME_NS", None
-        ), patch("builtins.input", return_value="1234"), patch.object(
-            configurator, "getpass", return_value="a" * 32
+        with (
+            tempfile.TemporaryDirectory() as root,
+            patch.object(main, "CONFIG_PATH", Path(root, "config.json")),
+            patch.object(main, "_CONFIG_CACHE", None),
+            patch.object(main, "_CONFIG_MTIME_NS", None),
+            patch("builtins.input", return_value="1234"),
+            patch.object(configurator, "getpass", return_value="a" * 32),
         ):
             main.save_config_key("bot_token", "test-token")
             configurator.api_config()
             data = json.loads(main.CONFIG_PATH.read_text())
-            self.assertEqual(data, {"bot_token": "test-token", "api_id": 1234, "api_hash": "a" * 32})
+            self.assertEqual(
+                data, {"bot_token": "test-token", "api_id": 1234, "api_hash": "a" * 32}
+            )
 
     async def test_real_local_reload(self):
         import tempfile
@@ -180,8 +225,12 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
         from feroku import loader
         from feroku.database import Database
 
-        client = SimpleNamespace(tg_id=1, add_event_handler=MagicMock(), remove_event_handler=MagicMock(),
-                                 dispatcher=SimpleNamespace(raw_handlers=[], bot_update_handlers=[]))
+        client = SimpleNamespace(
+            tg_id=1,
+            add_event_handler=MagicMock(),
+            remove_event_handler=MagicMock(),
+            dispatcher=SimpleNamespace(raw_handlers=[], bot_update_handlers=[]),
+        )
         db = Database(client)
         db.save = MagicMock(return_value=True)
         registry = loader.Modules(client, db)
@@ -200,9 +249,12 @@ class LocalDemo(loader.Module):
     async def demo(self, message):
         return 1
 """
-        with tempfile.TemporaryDirectory() as root, patch.object(loader, "MODULES_PATH", Path(root)):
+        with (
+            tempfile.TemporaryDirectory() as root,
+            patch.object(loader, "MODULES_PATH", Path(root)),
+        ):
             path = loader.save_module_source(source)
-            old, = await registry._register_modules([str(path)], "<file>")
+            (old,) = await registry._register_modules([str(path)], "<file>")
             registry.send_config_one(old)
             await registry.send_ready_one(old)
             path.write_text(source.replace("return 1", "return 2"))
@@ -214,6 +266,12 @@ class LocalDemo(loader.Module):
             self.assertEqual(registry.modules, [new])
             self.assertTrue(path.exists())
             self.assertEqual(loader.get_unloaded_modules(db), set())
+            path.write_text("raise RuntimeError('invalid replacement')\n" + source)
+            with self.assertRaises(RuntimeError):
+                await registry.reload_local(new)
+            self.assertEqual(len(registry.modules), 1)
+            self.assertEqual(await registry.commands["demo"](None), 2)
+            self.assertIn("invalid replacement", path.read_text())
 
     async def test_kill_sudo_form_after_rich_output(self):
         import signal
@@ -234,8 +292,15 @@ class LocalDemo(loader.Module):
         self.assertIs(editor.inline_editor.form, form)
         self.assertTrue(manager._units["u"]["force_me"])
         reply = SimpleNamespace(chat_id=-1000000000123, id=25)
-        command = SimpleNamespace(message=".kill", is_reply=True, get_reply_message=AsyncMock(return_value=reply))
-        with patch("os.killpg") as stop, patch("feroku.system_ui.answer", new_callable=AsyncMock):
+        command = SimpleNamespace(
+            message=".kill",
+            is_reply=True,
+            get_reply_message=AsyncMock(return_value=reply),
+        )
+        with (
+            patch("os.killpg") as stop,
+            patch("feroku.system_ui.answer", new_callable=AsyncMock),
+        ):
             await module.kill(command)
             stop.assert_called_once_with(99, signal.SIGTERM)
             module._drop_process(99)
@@ -261,7 +326,9 @@ class LocalDemo(loader.Module):
                 await settings.rich(SimpleNamespace(message=".rich " + arg))
                 for module in (settings, backup):
                     self.assertIs(module.config["rich_mode"], state)
-                    self.assertIs(db[type(module).__name__]["__config__"]["rich_mode"], state)
+                    self.assertIs(
+                        db[type(module).__name__]["__config__"]["rich_mode"], state
+                    )
                 self.assertTrue(external.config["rich_mode"])
 
     async def test_unload_requires_choice(self):
@@ -298,8 +365,63 @@ class LocalDemo(loader.Module):
         maintenance.remember_keys(db, module)
         with tempfile.TemporaryDirectory() as root:
             db._db_file = Path(root) / "config.json"
-            module.__source__ = 'self.get(dynamic_key)'
+            module.__source__ = "self.get(dynamic_key)"
             self.assertEqual(maintenance.clean_database(db, registry), 0)
             module.__source__ = 'self.get("keep")'
             self.assertEqual(maintenance.clean_database(db, registry), 1)
             self.assertEqual(db["Example"], {"keep": 2, "unknown": 3})
+
+    async def test_owner_requires_reply_for_target(self):
+        from feroku.Modules.Security import Security
+
+        security = Security()
+        security._open = AsyncMock()
+        security._owner_ids = MagicMock(return_value=[1])
+        security._resolve_message_target = AsyncMock(return_value=SimpleNamespace(id=7))
+        command = SimpleNamespace(
+            message=".owner add 33", is_reply=False, reply_to_msg_id=None
+        )
+        await security.owner(command)
+        security._open.assert_awaited_once_with(command, security._show)
+        security._resolve_message_target.assert_not_awaited()
+        command.is_reply = True
+        await security.owner(command)
+        security._open.assert_awaited_with(command, security._add_confirm, 7)
+
+    async def test_ping_button_default_and_html(self):
+        from feroku.Modules.Tester import Tester
+
+        tester = Tester()
+        message = MagicMock()
+        with patch(
+            "feroku.utils.answer_with_media_fallback", new_callable=AsyncMock
+        ) as send:
+            send.return_value = message
+            await tester.ping(message)
+            self.assertRegex(
+                send.await_args.kwargs["rich_message"],
+                r'type="copy_text" text="[0-9.]+ ms"',
+            )
+            tester.config["rich_mode"] = False
+            with patch(
+                "feroku.utils.answer", new_callable=AsyncMock, return_value=message
+            ):
+                await tester.ping(message)
+            self.assertNotIn("rich_message", send.await_args.kwargs)
+            self.assertIn("<code>", send.await_args.args[1])
+
+    async def test_backup_edits_progress(self):
+        from feroku.Modules.Backup import Backup
+
+        backup = Backup()
+        backup._content_channel_id = 888
+        backup.get_prefix = lambda: "."
+        backup._send_backup = AsyncMock(return_value=(SimpleNamespace(id=456), 123))
+        status = MagicMock()
+        with patch(
+            "feroku.system_ui.answer", new_callable=AsyncMock, return_value=status
+        ) as send:
+            await backup.backup(MagicMock())
+            self.assertIn("Creating backup", send.await_args_list[0].args[2])
+            self.assertIs(send.await_args.args[1], status)
+            self.assertIn("https://t.me/c/888/123/456", send.await_args.args[2])

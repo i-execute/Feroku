@@ -1477,20 +1477,33 @@ class Modules:
             raise ValueError("Module class changed")
         compile(source, str(path), "exec")
         module_name = type(module).__module__
-        spec = importlib.machinery.ModuleSpec(
-            module_name, StringLoader(source, str(path)), origin=str(path)
-        )
+
+        async def activate(code):
+            spec = importlib.machinery.ModuleSpec(
+                module_name, StringLoader(code, str(path)), origin=str(path)
+            )
+            fresh = await self.register_module(spec, module_name, module.__origin__)
+            try:
+                self.send_config_one(fresh)
+                await self.send_ready_one(fresh, no_self_unload=True)
+            except Exception:
+                if fresh not in self.modules:
+                    self.modules.append(fresh)
+                await self.unload_module(name, reloading=fresh)
+                raise
+            return fresh
+
+        previous = module.__source__
         await self.unload_module(name, reloading=module)
-        fresh = await self.register_module(spec, module_name, module.__origin__)
         try:
-            self.send_config_one(fresh)
-            await self.send_ready_one(fresh, no_self_unload=True)
+            return await activate(source)
         except Exception:
-            if fresh not in self.modules:
-                self.modules.append(fresh)
-            await self.unload_module(name, reloading=fresh)
+            if previous and previous != source:
+                try:
+                    await activate(previous)
+                except Exception:
+                    logger.exception("Could not resume previous version of %s", name)
             raise
-        return fresh
 
     async def unload_module(self, classname: str, *, reloading=None) -> list[str]:
         worked = []

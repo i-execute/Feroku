@@ -17,15 +17,27 @@ def static_keys(source):
     keys = set()
     methods = {id(node.func) for node in ast.walk(tree) if isinstance(node, ast.Call)}
     for node in ast.walk(tree):
-        if isinstance(node, ast.Attribute) and node.attr in ("get", "set", "pointer") and id(node) not in methods:
+        if (
+            isinstance(node, ast.Attribute)
+            and node.attr in ("get", "set", "pointer")
+            and id(node) not in methods
+        ):
             return None
         if isinstance(node, ast.Attribute) and node.attr in ("_db", "db", "__dict__"):
             return None
         if not isinstance(node, ast.Call):
             continue
-        if isinstance(node.func, ast.Name) and node.func.id in ("getattr", "eval", "exec"):
+        if isinstance(node.func, ast.Name) and node.func.id in (
+            "getattr",
+            "eval",
+            "exec",
+        ):
             return None
-        if not isinstance(node.func, ast.Attribute) or node.func.attr not in ("get", "set", "pointer"):
+        if not isinstance(node.func, ast.Attribute) or node.func.attr not in (
+            "get",
+            "set",
+            "pointer",
+        ):
             continue
         if not isinstance(node.func.value, ast.Name) or node.func.value.id != "self":
             continue
@@ -58,19 +70,38 @@ def clean_database(db, registry, *, remove=None):
     protected = {name.casefold() for name in active}
     protected.update(type(lib).__name__.casefold() for lib in registry.libraries)
     protected.add(loader.MODULE_ORIGINS_OWNER.casefold())
-    protected.update({"backup", "config", "executor", "help", "restart", "security", "settings", "tester", "translator"})
+    protected.update(
+        {
+            "backup",
+            "config",
+            "executor",
+            "help",
+            "restart",
+            "security",
+            "settings",
+            "tester",
+            "translator",
+        }
+    )
     unloaded = loader.get_unloaded_modules(db)
     if remove is None:
         disabled = loader.MODULES_PATH / ".disabled"
         for path in disabled.glob("*.py.*"):
             name, _, stamp = path.name.partition(".py.")
-            if name.isidentifier() and stamp.isdigit() and path.is_file() and not path.is_symlink():
+            if (
+                name.isidentifier()
+                and stamp.isdigit()
+                and path.is_file()
+                and not path.is_symlink()
+            ):
                 if loader.module_class_name(path.read_bytes()) == name:
                     unloaded.add(name)
     candidates = unloaded if remove is None else unloaded.intersection(remove)
     deleted = {
-        name for name in candidates
-        if name in db and name.casefold() not in protected
+        name
+        for name in candidates
+        if name in db
+        and name.casefold() not in protected
         and not loader._module_source_files(name)
     }
     replacements = {}
@@ -91,7 +122,12 @@ def clean_database(db, registry, *, remove=None):
                 current = static_keys(source)
                 if current is not None:
                     for key in previous:
-                        if isinstance(key, str) and not key.startswith("__") and key not in current and key not in source:
+                        if (
+                            isinstance(key, str)
+                            and not key.startswith("__")
+                            and key not in current
+                            and key not in source
+                        ):
                             updated.pop(key, None)
             obsolete = getattr(mod, "__obsolete_db_keys__", ())
             if isinstance(obsolete, (list, tuple, set)):
@@ -106,7 +142,11 @@ def clean_database(db, registry, *, remove=None):
     directory = Path(db._db_file).parent / ".feroku-recovery"
     directory.mkdir(mode=0o700, exist_ok=True)
     with tempfile.NamedTemporaryFile(
-        mode="w", dir=directory, prefix="before-cleanup-", suffix=".json", delete=False
+        mode="w",
+        dir=directory,
+        prefix=f"before-cleanup-{Path(db._db_file).stem}-",
+        suffix=".json",
+        delete=False,
     ) as snapshot:
         json.dump(original, snapshot)
         snapshot.flush()
