@@ -110,3 +110,17 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
             for snapshot in Path(root, ".feroku-recovery").glob("*"):
                 self.assertEqual(json.loads(snapshot.read_text()), old)
                 self.assertEqual(snapshot.stat().st_mode & 0o777, 0o600)
+
+    async def test_topic_code_block(self):
+        from feroku.log import TelegramLogsHandler
+
+        logs = TelegramLogsHandler([], 10)
+        sender = AsyncMock()
+        logs._mod = SimpleNamespace(config={"rich_mode": True}, logchat=7,
+                                    inline=SimpleNamespace(bot=SimpleNamespace(send_message=sender)))
+        await logs._send_log("a < b & c", 9)
+        self.assertEqual(sender.call_args.kwargs["rich_message"], "<pre>a &lt; b &amp; c</pre>")
+        self.assertEqual(sender.call_args.kwargs["message_thread_id"], 9)
+        logs._mod.config["rich_mode"] = False
+        await logs._send_log("a", 9)
+        self.assertEqual(sender.call_args.args, (7, "<code>a</code>"))

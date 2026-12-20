@@ -262,27 +262,38 @@ class TelegramLogsHandler(logging.Handler):
         self._logs_topic_id = topic.id
         return self._logs_topic_id
 
+    async def _send_log(self, text, topic_id, *, exception=False):
+        mod = self._mod
+        kwargs = {"message_thread_id": topic_id, "disable_notification": not exception}
+        if mod.config["rich_mode"]:
+            source = telethon.extensions.html.parse(text)[0] if exception else text
+            try:
+                return await mod.inline.bot.send_message(
+                    mod.logchat,
+                    rich_message=str(utils.pre(source, "python" if exception else None)),
+                    **kwargs,
+                )
+            except telethon.errors.RPCError:
+                pass
+        fallback = text if exception else f"<code>{utils.escape_html(text)}</code>"
+        return await mod.inline.bot.send_message(mod.logchat, fallback, **kwargs)
+
     async def sender(self):
         async with self._send_lock:
             mod = self._mod
             if mod is None:
                 return
 
+            pending, self.tg_buff = self.tg_buff, []
             queue = utils.chunks(
-                utils.escape_html(
-                    "".join(
-                        item[0]
-                        for item in self.tg_buff
-                        if isinstance(item[0], str) and self._receives(item)
-                    )
-                ),
+                "".join(item[0] for item in pending if isinstance(item[0], str) and self._receives(item)),
                 4096,
             )
 
             topic_id = await self.get_logs_topic_id()
 
             funcs = []
-            for item in self.tg_buff:
+            for item in pending:
                 if not isinstance(item[0], FerokuException):
                     continue
                 if not self._receives(item):
@@ -298,16 +309,11 @@ class TelegramLogsHandler(logging.Handler):
                 ):
                     funcs.append(
                         functools.partial(
-                            mod.inline.bot.send_message,
-                            mod.logchat,
-                            chunk,
-                            message_thread_id=topic_id,
+                            self._send_log, chunk, topic_id, exception=True,
                         )
                     )
 
             await self._exc_sender(*funcs)
-
-            self.tg_buff = []
 
             if len(queue) > 5:
                 logfile = io.BytesIO("".join(queue).encode("utf-8"))
@@ -330,11 +336,7 @@ class TelegramLogsHandler(logging.Handler):
                 if chunk := queue.pop(0):
                     funcs.append(
                         functools.partial(
-                            mod.inline.bot.send_message,
-                            mod.logchat,
-                            f"<code>{chunk}</code>",
-                            disable_notification=True,
-                            message_thread_id=topic_id,
+                            self._send_log, chunk, topic_id,
                         )
                     )
             await self._exc_sender(*funcs)
