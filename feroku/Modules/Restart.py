@@ -27,6 +27,8 @@ class Restart(loader.Module):
     strings = {
         "name": "Restart",
         "restarting": "<b>Restarting Feroku</b>\n<blockquote>The userbot will return shortly.</blockquote>",
+        "optimizing": "<b>Restarting Feroku</b>\n<blockquote>Feroku will optimize the database before restarting.</blockquote>",
+        "optimized": "<b>Restarting Feroku</b>\n<blockquote>Database optimization complete. The userbot will return shortly.</blockquote>",
         "restart_confirm": "<b>Restart Feroku?</b><blockquote>The current runtime will be stopped and started again.</blockquote>",
         "restart_cancelled": "<b>Restart cancelled</b>",
         "loaded": "<blockquote>Userbot loaded with {} sec</blockquote>",
@@ -644,12 +646,15 @@ class Restart(loader.Module):
         if arg == "f":
             from ..maintenance import clean_database
 
+            status = await system_ui.answer(self, message, self.strings["optimizing"])
             try:
                 clean_database(self._db, self.allmodules)
             except Exception:
                 logger.exception("Cleanup aborted")
-                await system_ui.answer(self, message, "<b>Cleanup failed. Restart cancelled.</b>")
+                await system_ui.answer(self, status, "<b>Cleanup failed. Restart cancelled.</b>")
                 return
-        status = await system_ui.answer(self, message, self.strings["restarting"])
+            status = await system_ui.answer(self, status, self.strings["optimized"])
+        else:
+            status = await system_ui.answer(self, message, self.strings["restarting"])
         self._begin_restart(status)
         self._queue_restart()

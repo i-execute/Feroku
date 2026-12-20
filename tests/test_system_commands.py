@@ -243,3 +243,30 @@ class ExecutorStreams(unittest.IsolatedAsyncioTestCase):
             stream.feed_eof()
             await task
         self.assertEqual(len(output), 1)
+
+
+class RestartFeedback(unittest.IsolatedAsyncioTestCase):
+    async def test_feedback_before_cleanup(self):
+        from feroku.Modules.Restart import Restart
+
+        module = Restart()
+        module._db = {}
+        module.allmodules = SimpleNamespace()
+        module._begin_restart = Mock()
+        module._queue_restart = Mock()
+        message = SimpleNamespace(message=".restart f")
+        status = object()
+        with (
+            patch("feroku.system_ui.answer", return_value=status) as answer,
+            patch("feroku.maintenance.clean_database") as clean,
+        ):
+            def check_status(db, registry):
+                answer.assert_awaited_once_with(module, message, module.strings["optimizing"])
+                self.assertIn("<blockquote>", answer.await_args.args[2])
+
+            clean.side_effect = check_status
+            await module.restart(message)
+            clean.assert_called_once()
+            answer.assert_awaited_with(module, status, module.strings["optimized"])
+            module._begin_restart.assert_called_once_with(status)
+            module._queue_restart.assert_called_once()
