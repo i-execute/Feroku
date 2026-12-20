@@ -275,6 +275,17 @@ class Feroku:
                     f"https://api.telegram.org/bot{token}/getMe"
                 ) as response:
                     payload = await response.json(content_type=None)
+                bot = payload.get("result") if isinstance(payload, dict) else None
+                if isinstance(bot, dict) and bot.get("is_bot") and not bot.get("supports_inline_queries"):
+                    async with session.post(
+                        f"https://api.telegram.org/bot{token}/setMySettings",
+                        json={"supports_inline_queries": True},
+                    ) as response:
+                        settings = await response.json(content_type=None)
+                    if not isinstance(settings, dict) or not settings.get("ok"):
+                        return "inline"
+                    async with session.get(f"https://api.telegram.org/bot{token}/getMe") as response:
+                        payload = await response.json(content_type=None)
         except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as error:
             logging.error(
                 "Bot token validation request failed: %s",
@@ -831,8 +842,8 @@ class Feroku:
         )
 
     async def _main(self):
-        await self._get_token()
         await self._get_bot_token()
+        await self._get_token()
 
         if self.sessions:
             await self._init_clients()

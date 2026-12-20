@@ -20,3 +20,19 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(Executor._message_key(form), Executor._message_key(reply))
             keys.add(Executor._message_key(form))
         self.assertEqual(len(keys), 3)
+
+    async def test_auto_inline(self):
+        from feroku import main
+
+        session = MagicMock()
+        session.get.return_value.__aenter__.return_value.json = AsyncMock(side_effect=[
+            {"ok": True, "result": {"is_bot": True, "supports_inline_queries": state}}
+            for state in (False, True)
+        ])
+        session.post.return_value.__aenter__.return_value.json = AsyncMock(return_value={"ok": True})
+        with patch.object(main.aiohttp, "ClientSession") as client:
+            client.return_value.__aenter__.return_value = session
+            status = await main.feroku._check_bot_token("123456789:" + "a" * 35)
+        self.assertEqual(status, "ok")
+        self.assertEqual(session.get.call_count, 2)
+        self.assertEqual(session.post.call_args.kwargs["json"], {"supports_inline_queries": True})
