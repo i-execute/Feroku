@@ -7,6 +7,7 @@ from telethon.errors import RPCError
 from . import loader, utils
 from ._rich_text import compact_html
 from .inline.types import InlineMessage
+from .inline.utils import TG_EMOJI_RE
 
 logger = logging.getLogger(__name__)
 
@@ -45,8 +46,12 @@ def render(text):
     )
 
 
+def _premium_html(text):
+    return isinstance(text, str) and TG_EMOJI_RE.search(text) is not None
+
+
 async def edit(module, call, text=None, reply_markup=None, **kwargs):
-    if module.config["rich_mode"] and isinstance(call, InlineMessage) and text:
+    if module.config["rich_mode"] and isinstance(call, InlineMessage) and text and not _premium_html(text):
         try:
             return await call.edit(
                 rich_html=render(text), reply_markup=reply_markup, **kwargs
@@ -67,7 +72,7 @@ async def form(module, text, message, reply_markup=None, **kwargs):
     media = any(
         kwargs.get(k) for k in ("photo", "file", "gif", "audio", "video", "location")
     )
-    if module.config["rich_mode"] and not media:
+    if module.config["rich_mode"] and not media and not _premium_html(text):
         try:
             result = await module.inline.form(
                 text,
@@ -91,6 +96,7 @@ async def answer(module, message, response="", *, rich_message=None, **kwargs):
         module.config["rich_mode"]
         and isinstance(response, str)
         and not kwargs.get("file")
+        and not (kwargs.get("reply_markup") and _premium_html(response))
     ):
         try:
             result = await utils.answer_with_media_fallback(

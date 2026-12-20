@@ -430,10 +430,11 @@ class Utils(InlineUnit):
 
         if media is None and text is None and reply_markup:
             try:
-                await self._bot_client.edit_message(
-                    inline_message_id or chat_id,
-                    (unit.get("text") or "") if inline_message_id else message_id,
-                    buttons=self.generate_markup(reply_markup),
+                await self.bot.edit_message_reply_markup(
+                    inline_message_id=inline_message_id,
+                    chat_id=chat_id,
+                    message_id=message_id,
+                    reply_markup=self.generate_markup(reply_markup),
                 )
             except Exception:
                 return False

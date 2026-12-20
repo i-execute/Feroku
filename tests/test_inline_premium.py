@@ -37,3 +37,35 @@ class PremiumInlineTests(unittest.IsolatedAsyncioTestCase):
         entity, = request.entities
         self.assertIsInstance(entity, types.MessageEntityCustomEmoji)
         self.assertEqual((entity.document_id, entity.offset, entity.length), (123, 5, 1))
+
+    async def test_system_form_and_button_edits_keep_html_emoji(self):
+        from feroku import system_ui
+        from feroku.inline.types import InlineMessage
+        from feroku.inline.utils import Utils
+
+        manager = Utils()
+        manager._client = SimpleNamespace(feroku_me=SimpleNamespace(premium=True))
+        manager.form = AsyncMock()
+        manager.generate_markup = MagicMock(return_value=[])
+        manager._validate_markup = lambda buttons: buttons
+        manager._bot_client = SimpleNamespace(edit_message=AsyncMock())
+        manager.bot = SimpleNamespace(edit_message_reply_markup=AsyncMock())
+        manager._units = {"test": {"inline_message_id": "id"}}
+        module = SimpleNamespace(config={"rich_mode": True}, inline=manager)
+        markup = [[{"text": "test", "data": "test"}]]
+        text = '<b>test</b> <tg-emoji emoji-id="5389032763510795246">X</tg-emoji>'
+        await system_ui.form(module, text, 1, reply_markup=markup)
+        manager.form.assert_awaited_once_with(text, 1, reply_markup=markup)
+        self.assertTrue(manager._needs_premium_emoji_pre_edit(text))
+        call = InlineMessage(manager, "test", "id")
+        await system_ui.edit(module, call, text, reply_markup=markup)
+        await call.edit(reply_markup=markup)
+        manager._bot_client.edit_message.assert_awaited_once()
+        edit = manager._bot_client.edit_message.await_args
+        self.assertEqual(edit.args[-1], text)
+        self.assertEqual(edit.kwargs["parse_mode"], "HTML")
+        manager.bot.edit_message_reply_markup.assert_awaited_once_with(
+            inline_message_id="id", chat_id=None, message_id=None, reply_markup=[]
+        )
+        await system_ui.form(module, "plain", 1, reply_markup=markup)
+        self.assertEqual(manager.form.await_args.kwargs["rich_message"], "plain")
