@@ -38,7 +38,7 @@ def developer_text(value):
 
 def render(text):
     text = compact_html(text)
-    text = re.sub(r"^<b>([^<>]+)</b>\n(?=<blockquote|<b>)", r"<h2>\1</h2>", text)
+    text = re.sub(r"^<b>([^<>]+)</b>(?:\n(?=<b>)|(?=<blockquote))", r"<h2>\1</h2>", text)
     return "".join(
         part if part.startswith("<pre") else part.replace("\n", "<br>")
         for part in re.split(r"(<pre\b[^>]*>.*?</pre>)", text, flags=re.S)

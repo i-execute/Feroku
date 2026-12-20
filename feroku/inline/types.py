@@ -7,7 +7,7 @@ import logging
 import secrets
 import typing
 
-from .._rich_text import compact_html, compact_lines
+from .._rich_text import compact_html, compact_input, compact_lines
 from telethon.tl import types
 
 from .._compat import install_inline_type_compat
@@ -443,7 +443,7 @@ class InlineQuery:
             description=description,
             thumb=feroku_image_document(),
             send_message=types.InputBotInlineMessageRichMessage(
-                rich_message=rich_message,
+                rich_message=compact_input(rich_message),
                 reply_markup=markup,
             ),
         )

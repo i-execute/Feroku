@@ -4,7 +4,7 @@
 import io
 import typing
 
-from .._rich_text import compact_html, compact_lines
+from .._rich_text import compact_html, compact_input, compact_lines
 from telethon import Button
 from telethon.errors.rpcerrorlist import FloodWaitError
 from telethon.extensions import html as html_parser
@@ -214,7 +214,7 @@ class TelethonBot:
     @staticmethod
     def _rich_input(html=None, markdown=None, rich_message=None):
         if rich_message is not None:
-            return rich_message
+            return compact_input(rich_message)
         if html is not None:
             return InputRichMessageHTML(html=compact_html(html))
         if markdown is not None:

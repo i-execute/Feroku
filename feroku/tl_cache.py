@@ -10,7 +10,7 @@ import time
 import typing
 from collections.abc import Callable
 
-from ._rich_text import compact_html, compact_lines
+from ._rich_text import compact_html, compact_input, compact_lines
 from telethon import TelegramClient
 from telethon import utils as tl_utils
 from telethon.extensions import html as html_parser
@@ -121,7 +121,7 @@ class CustomTelegramClient(TelegramClient):
         noautolink: bool | None = None,
     ):
         if rich_message is not None:
-            return CustomTelegramClient._rich_output_to_input(rich_message)
+            return compact_input(CustomTelegramClient._rich_output_to_input(rich_message))
         if html is not None:
             return InputRichMessageHTML(html=compact_html(html), rtl=rtl, noautolink=noautolink)
         if markdown is not None:
