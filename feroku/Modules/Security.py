@@ -136,24 +136,7 @@ class Security(loader.Module):
                 return user
         return None
 
-    async def _resolve(self, value: str) -> User | None:
-        value = value.strip().removeprefix("@")
-        if not value:
-            return None
-        entity = int(value) if value.lstrip("-").isdigit() else value
-        with contextlib.suppress(Exception):
-            user = await self._client.get_entity(entity, exp=0)
-            if isinstance(user, User):
-                return user
-        return None
-
-    async def _resolve_message_target(
-        self,
-        message: Message,
-        value: str = "",
-    ) -> User | None:
-        if value.strip():
-            return await self._resolve(value)
+    async def _resolve_message_target(self, message: Message) -> User | None:
         reply = None
         with contextlib.suppress(Exception):
             reply = await message.get_reply_message()
@@ -262,15 +245,6 @@ class Security(loader.Module):
                 ],
                 [
                     {
-                        "text": self.strings["add"],
-                        "input": self.strings["input_user"],
-                        "handler": self._add_input,
-                        "args": (page,),
-                        "style": "success",
-                    }
-                ],
-                [
-                    {
                         "text": self.strings["close"],
                         "action": "close",
                         "style": "danger",
@@ -363,28 +337,6 @@ class Security(loader.Module):
             ),
             reply_markup=rows,
         )
-
-    async def _add_input(self, call: InlineCall, query: str, page: int = 0):
-        user = await self._resolve(query)
-        if user is None:
-            await call.edit(
-                self.strings["invalid_user"],
-                reply_markup=[
-                    [
-                        {
-                            "text": self.strings["back"],
-                            "callback": self._show,
-                            "args": (page,),
-                            "style": "primary",
-                        }
-                    ]
-                ],
-            )
-            return
-        if user.id in self._owner_ids():
-            await self._detail(call, user.id, page)
-            return
-        await self._add_confirm(call, user.id, page)
 
     async def _add_confirm(
         self,
@@ -646,68 +598,13 @@ class Security(loader.Module):
 
     @loader.command()
     async def owner(self, message: Message):
-        """[add or remove] [user] - Manage owner access and prefixes."""
-        args = utils.get_args(message)
-        if not isinstance(args, list):
-            args = []
-        actions = {
-            "add": "add",
-            "grant": "add",
-            "remove": "remove",
-            "rm": "remove",
-            "delete": "remove",
-            "del": "remove",
-            "list": "list",
-            "manage": "list",
-        }
-        action = actions.get(args[0].lower()) if args else None
-        rest = args[1:] if action else args
-        if action == "list":
+        """Reply to a user to manage access, or open the owner list."""
+        if not (message.is_reply or message.reply_to_msg_id):
             await self._open(message, self._show)
             return
-        if not action and not rest:
-            has_reply = bool(
-                getattr(message, "is_reply", False)
-                or getattr(message, "reply_to_msg_id", None)
-            )
-            target = await self._resolve_message_target(message)
-            if target is None:
-                if has_reply:
-                    await utils.answer(message, self.strings["invalid_user"])
-                else:
-                    await self._open(message, self._show)
-                return
-            if target.id == self.tg_id:
-                await self._open(message, self._detail, target.id)
-            elif target.id in self._owner_ids():
-                await self._open(message, self._remove_confirm, target.id)
-            else:
-                await self._open(message, self._add_confirm, target.id)
-            return
-        target = await self._resolve_message_target(message, " ".join(rest))
+        target = await self._resolve_message_target(message)
         if target is None:
             await utils.answer(message, self.strings["invalid_user"])
             return
-        if action == "add":
-            if target.id in self._owner_ids():
-                await self._open(message, self._detail, target.id)
-            else:
-                await self._open(message, self._add_confirm, target.id)
-            return
-        if action == "remove":
-            if target.id == self.tg_id:
-                await utils.answer(message, self.strings["primary_protected"])
-            elif target.id not in self._owner_ids():
-                await utils.answer(
-                    message,
-                    self.strings["not_owner"].format(
-                        identity=self._identity(target, target.id)
-                    ),
-                )
-            else:
-                await self._open(message, self._remove_confirm, target.id)
-            return
-        if target.id in self._owner_ids():
-            await self._open(message, self._detail, target.id)
-        else:
-            await self._open(message, self._add_confirm, target.id)
+        view = self._detail if target.id in self._owner_ids() else self._add_confirm
+        await self._open(message, view, target.id)
