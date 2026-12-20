@@ -241,3 +241,44 @@ class LocalDemo(loader.Module):
             module._drop_process(99)
             await module.kill(command)
             self.assertEqual(stop.call_count, 1)
+
+    async def test_toggle_only_system_modules(self):
+        from feroku.Modules.Settings import Settings
+        from feroku.Modules.Backup import Backup
+        from feroku.Modules.Translate import Translator
+        from feroku.database import Database
+
+        db = Database(MagicMock())
+        db.save = MagicMock(return_value=True)
+        settings, backup, external = Settings(), Backup(), Translator()
+        for module in (settings, backup, external):
+            module._db = db
+            module.__origin__ = "<core test>"
+        external.__origin__ = "<file>"
+        settings.allmodules = SimpleNamespace(modules=[settings, backup, external])
+        with patch("feroku.system_ui.answer", new_callable=AsyncMock):
+            for arg, state in (("off", False), ("", True), ("on", True)):
+                await settings.rich(SimpleNamespace(message=".rich " + arg))
+                for module in (settings, backup):
+                    self.assertIs(module.config["rich_mode"], state)
+                    self.assertIs(db[type(module).__name__]["__config__"]["rich_mode"], state)
+                self.assertTrue(external.config["rich_mode"])
+
+    async def test_unload_requires_choice(self):
+        from feroku.Modules.Installer import Installer
+
+        installer = Installer()
+        installer.lookup = MagicMock(return_value=object())
+        installer.unload_module = AsyncMock(return_value="OK")
+        command = SimpleNamespace(message=".ulm Example", is_reply=True)
+        with patch("feroku.system_ui.form", new_callable=AsyncMock) as form:
+            await installer.ulm(command)
+            installer.unload_module.assert_not_awaited()
+            buttons = form.await_args.kwargs["reply_markup"]
+        call = MagicMock()
+        call.edit = AsyncMock()
+        button = buttons[1][0]
+        await button["callback"](call, *button["args"])
+        installer.unload_module.assert_awaited_once_with("Example", force=True)
+        self.assertIn("Started unloading", call.edit.await_args_list[0].args[0])
+        self.assertEqual(call.edit.await_args_list[-1].args[0], "OK")

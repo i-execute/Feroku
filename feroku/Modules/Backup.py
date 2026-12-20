@@ -219,7 +219,7 @@ class Backup(loader.Module):
             self._db.save()
 
             await system_ui.answer(self, message, self.strings["db_restored"])
-            await self.invoke("restart", "-f", peer=message.peer_id)
+            await self.invoke("restart", peer=message.peer_id)
             return
 
         status_message = await system_ui.answer(self, message, self.strings["restoring_backup"])
@@ -250,4 +250,4 @@ class Backup(loader.Module):
             return
 
         await system_ui.answer(self, status_message, self.strings["all_restored"])
-        await self.invoke("restart", "-f", peer=message.peer_id)
+        await self.invoke("restart", peer=message.peer_id)
