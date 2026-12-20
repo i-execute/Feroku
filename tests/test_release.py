@@ -149,20 +149,28 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
         from feroku.log import TelegramLogsHandler
 
         logs = TelegramLogsHandler([], 10)
-        sender = AsyncMock()
+        from telethon.tl import types
+        from feroku.inline.tl import TelethonBot
+
+        client = AsyncMock()
+        client.get_input_entity.return_value = types.InputPeerSelf()
+        client.build_reply_markup = MagicMock(return_value=None)
+        client._get_response_message = MagicMock()
         logs._mod = SimpleNamespace(
-            config={"rich_mode": True},
+            config={"rich_logs": True, "rich_mode": False},
             logchat=7,
-            inline=SimpleNamespace(bot=SimpleNamespace(send_message=sender)),
+            inline=SimpleNamespace(bot=TelethonBot(client)),
         )
-        await logs._send_log("a < b & c", 9)
-        self.assertEqual(
-            sender.call_args.kwargs["rich_message"], "<pre>a &lt; b &amp; c</pre>"
-        )
-        self.assertEqual(sender.call_args.kwargs["message_thread_id"], 9)
-        logs._mod.config["rich_mode"] = False
+        await logs._send_log("a < b & c\n\nline", 9)
+        request = client.await_args.args[0]
+        self.assertTrue(bytes(request))
+        self.assertEqual(request.reply_to.reply_to_msg_id, 9)
+        block = request.rich_message.blocks[0]
+        self.assertIsInstance(block, types.PageBlockPreformatted)
+        self.assertEqual(block.text.text, "a < b & c\nline")
+        logs._mod.config["rich_logs"] = False
         await logs._send_log("a", 9)
-        self.assertEqual(sender.call_args.args, (7, "<code>a</code>"))
+        self.assertEqual(client.send_message.await_args.args, (7, "<code>a</code>"))
 
     def test_rich_copy_and_mentions(self):
         from feroku import system_ui
@@ -321,15 +329,20 @@ class LocalDemo(loader.Module):
             module.__origin__ = "<core test>"
         external.__origin__ = "<file>"
         settings.allmodules = SimpleNamespace(modules=[settings, backup, external])
-        with patch("feroku.system_ui.answer", new_callable=AsyncMock):
-            for arg, state in (("off", False), ("", True), ("on", True)):
-                await settings.rich(SimpleNamespace(message=".rich " + arg))
-                for module in (settings, backup):
-                    self.assertIs(module.config["rich_mode"], state)
-                    self.assertIs(
-                        db[type(module).__name__]["__config__"]["rich_mode"], state
-                    )
-                self.assertTrue(external.config["rich_mode"])
+        with patch("feroku.system_ui.form", new_callable=AsyncMock) as form:
+            await settings.rich(SimpleNamespace(message=".rich off"))
+            self.assertTrue(settings.config["rich_mode"])
+            rows = form.await_args.kwargs["reply_markup"]
+        call = AsyncMock()
+        for state in (False, True):
+            button = rows[0][0]
+            self.assertEqual(button["text"], "Enable" if state else "Disable")
+            await button["callback"](call, *button["args"])
+            rows = call.edit.await_args.kwargs["reply_markup"]
+            for module in (settings, backup):
+                self.assertIs(module.config["rich_mode"], state)
+                self.assertIs(db[type(module).__name__]["__config__"]["rich_mode"], state)
+            self.assertTrue(external.config["rich_mode"])
 
     async def test_unload_requires_choice(self):
         from feroku.Modules.Installer import Installer

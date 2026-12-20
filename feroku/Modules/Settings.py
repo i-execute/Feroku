@@ -149,17 +149,30 @@ class Settings(loader.Module):
 
     @loader.command()
     async def rich(self, message: Message):
-        """[on|off] - Toggle Rich messages for all system modules."""
-        arg = (utils.get_args_raw(message) or "").strip().lower()
-        if arg not in ("", "on", "off"):
-            await system_ui.answer(self, message, "<code>rich [on|off]</code>")
-            return
-        enabled = arg == "on" if arg else not self.config["rich_mode"]
+        """Manage Rich messages for all system modules."""
+        text, rows = self._rich_panel()
+        await system_ui.form(self, text, message, reply_markup=rows, force_me=True)
+
+    def _rich_panel(self):
+        enabled = self.config["rich_mode"]
+        state = "Enabled" if enabled else "Disabled"
+        return f"<b>Rich messages</b>\n<blockquote>{state}</blockquote>", [[{
+            "text": "Disable" if enabled else "Enable",
+            "callback": self._toggle_rich,
+            "args": (not enabled,),
+            "style": "danger" if enabled else "success",
+        }]]
+
+    async def _toggle_rich(self, call, enabled):
         for module in self.allmodules.modules:
-            if module.__origin__.startswith("<core") and "rich_mode" in getattr(module, "config", {}):
-                module.config["rich_mode"] = enabled
-                module.pointer("__config__", {})["rich_mode"] = enabled
-        await system_ui.answer(self, message, "<b>Rich mode</b> " + ("on" if enabled else "off"))
+            if not module.__origin__.startswith("<core"):
+                continue
+            for key in ("rich_mode", "rich_logs"):
+                if key in getattr(module, "config", {}):
+                    module.config[key] = enabled
+                    module.pointer("__config__", {})[key] = enabled
+        text, rows = self._rich_panel()
+        await system_ui.edit(self, call, text, reply_markup=rows)
 
     @loader.command()
     async def addalias(self, message: Message):
