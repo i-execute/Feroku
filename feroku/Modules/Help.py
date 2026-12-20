@@ -246,7 +246,7 @@ class Help(loader.Module):
         developer = re.search(
             r"# ?meta developer: ?(.+)", getattr(module, "__source__", None)
         )
-        dev_text = developer.group(1) if developer else None
+        dev_text = system_ui.developer_text(developer.group(1)) if developer else None
         placeholders = "\n".join(
             utils.help_placeholders(module.__class__.__name__, self)
         )

@@ -1037,7 +1037,7 @@ class Installer(loader.Module):
         )
 
         if developer:
-            developer = self.strings["developer"].format(utils.escape_html(developer))
+            developer = self.strings["developer"].format(system_ui.developer_text(developer))
         else:
             developer = ""
 

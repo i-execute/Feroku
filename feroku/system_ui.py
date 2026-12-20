@@ -1,3 +1,4 @@
+import html
 import logging
 import re
 
@@ -16,6 +17,12 @@ def rich_option():
         "Use Rich messages. Disable to display standard HTML.",
         validator=loader.validators.Boolean(),
     )
+
+
+def developer_text(value):
+    text = re.sub(r"<[^>]*>", "", value)
+    text = re.sub(r"https?://(?:www\.)?t\.me/([a-zA-Z0-9_]+)/?", r"@\1", text)
+    return utils.escape_html(html.unescape(text))
 
 
 def render(text):
