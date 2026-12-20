@@ -206,6 +206,7 @@ class Backup(loader.Module):
     @loader.command(aliases=["backupall", "backupdb", "backupmods"])
     async def backup(self, message: Message):
         """Create and send a Feroku backup."""
+        message = await utils.answer(message, "<b>Creating backup…</b>") or message
         try:
             backup_message, backup_topic_id = await self._send_backup(
                 self.strings["backupall_info"].format(
