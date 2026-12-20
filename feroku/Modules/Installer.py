@@ -1169,21 +1169,7 @@ class Installer(loader.Module):
             await utils.answer(message, self.strings["no_class"])
             return
 
-        args = raw_args
-        force = False
-        first_line = args.split("\n", 1)[0].strip()
-        if first_line == "-f":
-            force = True
-            rest = args.split("\n", 1)
-            args = rest[1].strip() if len(rest) > 1 else ""
-        elif args.startswith("-f "):
-            force = True
-            args = args[3:].strip()
-
-        if not args:
-            await utils.answer(message, self.strings["no_class"])
-            return
-
+        args = raw_args.strip()
         raw_list = re.split(r"[,\n]", args)
         modules = [m.strip() for m in raw_list if m.strip()]
 
@@ -1203,7 +1189,7 @@ class Installer(loader.Module):
                                 {
                                     "text": label,
                                     "callback": self._inline__unload_suggested, "style": "primary",
-                                    "args": (classname, force),
+                                    "args": (classname,),
                                 }
                             ]
                             for classname, label in suggestions
@@ -1220,31 +1206,35 @@ class Installer(loader.Module):
                     )
                     return
 
-            msg = await self.unload_module(modules[0], force=force)
-        else:
-            success = []
-            errors = []
-            msg = ""
-            for module in modules:
-                status = await self.unload_module(module)
-                if status == self.strings["not_unloaded"] or status.startswith(
-                    "<b>You can't unload"
-                ):
-                    errors.append(f"<code>{module}</code>: {status}")
-                else:
-                    success.append(f"<code>{module}</code>")
+        if not modules:
+            await utils.answer(message, self.strings["no_class"])
+            return
+        await self.inline.form(
+            message=message,
+            text=self._unload_prompt(modules),
+            reply_markup=self._unload_rows(modules),
+            force_me=True,
+        )
 
-            if success:
-                msg += self.strings["modules_unloaded"].format(
-                    unloaded_num=len(success), unloaded=", ".join(success)
-                )
-            if errors:
-                msg += "\n" + self.strings["modules_not_unloaded"].format(
-                    not_unloaded=len(errors),
-                    errors="\n".join(errors),
-                )
+    @staticmethod
+    def _unload_prompt(modules):
+        names = utils.escape_html(", ".join(modules))
+        return f"<b>Unload modules</b>\n<blockquote>{names}</blockquote>\nKeep saved settings and data?"
 
-        await utils.answer(message, msg)
+    def _unload_rows(self, modules):
+        return [
+            [{"text": label, "callback": self._finish_unload, "args": (modules, clear), "style": style}]
+            for label, clear, style in (
+                ("Keep data", False, "primary"),
+                ("Erase module data", True, "danger"),
+            )
+        ] + [[{"text": "Cancel", "action": "close"}]]
+
+    async def _finish_unload(self, call: InlineCall, modules, clear):
+        results = []
+        for module in modules:
+            results.append(await self.unload_module(module, force=clear))
+        await call.edit("\n".join(results), reply_markup=[])
 
     def _get_unload_suggestions(
         self,
@@ -1292,9 +1282,8 @@ class Installer(loader.Module):
         self,
         call: InlineCall,
         module: str,
-        force: bool = False,
     ):
-        await call.edit(await self.unload_module(module, force=force))
+        await call.edit(self._unload_prompt([module]), reply_markup=self._unload_rows([module]))
 
     def _find_failed_module(self, module: str) -> tuple[set[str], list[Path]]:
         def normalize(name: str) -> str:
@@ -1368,34 +1357,13 @@ class Installer(loader.Module):
             utils.unregister_placeholders(mod_name)
 
         if force and worked:
-            try:
-                for key in list(self._db.keys()):
-                    if not isinstance(key, str):
-                        continue
-                    low = key.lower()
-                    for mod_name in worked:
-                        base = mod_name[:-3] if mod_name.endswith("Mod") else mod_name
-                        candidates = {mod_name.lower(), base.lower()}
-                        if any(
-                            low == c
-                            or low.startswith(c + ".")
-                            or low.startswith(c + "_")
-                            or c in low
-                            for c in candidates
-                        ):
-                            try:
-                                del self._db[key]
-                            except Exception:
-                                pass
+            from ..maintenance import clean_database
 
-                try:
-                    self._db.save()
-                except Exception:
-                    logger.debug(
-                        "Failed to save DB after force-unload cleanup", exc_info=True
-                    )
+            try:
+                clean_database(self._db, self.allmodules, remove=worked)
             except Exception:
-                logger.exception("Failed to cleanup DB for force unload")
+                logger.exception("Unable to clean module data")
+                msg += "\n<b>Data cleanup failed.</b>"
 
         return msg
 
