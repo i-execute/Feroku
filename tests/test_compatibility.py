@@ -309,7 +309,7 @@ class ExecutorAndTopicRegressionTests(unittest.IsolatedAsyncioTestCase):
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         self.assertEqual(
             digest,
-            "ef47c081f950a53d77458a02054b47a1cdc1e4fcbb149a4efa7637fd05b7a47b",
+            "5d5c0ca457468aa4a284dac0d635472e39f97a7de656d7d6637bfaa0f64655bb",
         )
         from feroku.Modules.Executor import (
             alias_prelude,

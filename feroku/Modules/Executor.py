@@ -2,6 +2,7 @@
 # Licensed under AGPLv3.
 
 import asyncio
+import codecs
 import contextlib
 import itertools
 import logging
@@ -38,24 +39,28 @@ def normalize_sudo_stderr(stderr: str) -> str:
 
 
 async def read_stream(func: Callable, stream, delay: float):
-    last_task = None
-    data = b""
+    decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+    output = ""
+    pending = False
     while True:
-        dat = await stream.read(1)
-        if not dat:
-            if last_task:
-                last_task.cancel()
-                await func(data.decode())
-            break
-        data += dat
-        if last_task:
-            last_task.cancel()
-        last_task = asyncio.ensure_future(_sleep_for_task(func, data, delay))
-
-
-async def _sleep_for_task(func: Callable, data: bytes, delay: float):
-    await asyncio.sleep(delay)
-    await func(data.decode())
+        try:
+            if pending and delay > 0:
+                chunk = await asyncio.wait_for(stream.read(16384), timeout=delay)
+            else:
+                chunk = await stream.read(16384)
+        except asyncio.TimeoutError:
+            await func(output)
+            pending = False
+            continue
+        text = decoder.decode(chunk, final=not chunk)
+        if text:
+            output = (output + text)[-4096:]
+            pending = True
+        if pending and (not chunk or delay <= 0):
+            await func(output)
+            pending = False
+        if not chunk:
+            return
 
 
 def sudo_stdin_command(command: str, shell: str) -> str:

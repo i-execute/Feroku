@@ -209,3 +209,37 @@ class SystemCommands(unittest.IsolatedAsyncioTestCase):
                         calls = media if rich else answer
                         self.assertIn(expected, calls.await_args.args[1])
                         self.assertFalse(executor.activecmds)
+
+
+class ExecutorStreams(unittest.IsolatedAsyncioTestCase):
+    async def test_output_encoding_and_tail(self):
+        from feroku.Modules.Executor import read_stream
+
+        stream = asyncio.StreamReader()
+        stream.feed_data(b"a" * 16383 + "Я".encode() + b"\xff")
+        stream.feed_eof()
+        update = AsyncMock()
+        await read_stream(update, stream, 2)
+        update.assert_awaited_once_with("a" * 4094 + "Я\ufffd")
+
+    async def test_prompt_before_eof(self):
+        from feroku.Modules.Executor import read_stream, InlineSudoEditor
+
+        stream = asyncio.StreamReader()
+        ready = asyncio.Event()
+        output = []
+
+        async def update(text):
+            output.append(text)
+            ready.set()
+
+        stream.feed_data(b"[sudo-execution] password:")
+        task = asyncio.create_task(read_stream(update, stream, 0.01))
+        try:
+            await asyncio.wait_for(ready.wait(), timeout=1)
+            self.assertTrue(InlineSudoEditor.password_requested(output[0]))
+            self.assertFalse(task.done())
+        finally:
+            stream.feed_eof()
+            await task
+        self.assertEqual(len(output), 1)
