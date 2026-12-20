@@ -44,7 +44,7 @@ def verification_emojis() -> list[str]:
 def _input_title_symbol(length: int, cycle: str) -> str:
     if cycle not in _INPUT_TITLE_CYCLES:
         cycle = _INPUT_TITLE_CYCLES[0]
-    return cycle[max(length, 0) % len(cycle)]
+    return cycle[max(length - 1, 0) % len(cycle)]
 
 
 class Placeholder:
@@ -477,8 +477,7 @@ class Form(InlineUnit):
                 ):
 
 
-                    parts = inline_query.query.split(maxsplit=1)
-                    input_text = parts[1] if len(parts) > 1 else ""
+                    input_text = inline_query.query[len(query) + 1:]
                     symbol = _input_title_symbol(
                         len(input_text),
                         button.get("_input_title_cycle", "ABXY"),
