@@ -1043,7 +1043,7 @@ class Installer(loader.Module):
 
         def loaded_msg(rich: bool = False):
             if rich:
-                sections = [f"<p>{self.strings['loaded'].format(modname.strip())}</p>"]
+                sections = [f"<h2>{self.strings['loaded'].format(utils.escape_html(modname.strip()))}</h2>"]
                 if mod_doc:
                     sections.append(f"<p>{mod_doc}</p>")
                 if modhelp:
@@ -1094,9 +1094,9 @@ class Installer(loader.Module):
 
         async def answer_loaded():
             if self.config["rich_mode"]:
-                return await utils.answer_with_media_fallback(
-                    message,
-                    rich_message=loaded_msg(rich=True),
+                return await system_ui.answer(
+                    self, message, loaded_msg(),
+                    rich_message=system_ui.copy_codes(loaded_msg(rich=True)),
                 )
             return await utils.answer_with_media_fallback(
                 message,
