@@ -9,8 +9,17 @@ root="${FEROKU_HOME:-$HOME/.local/share/feroku}"
 bin="$HOME/.local/bin"
 mkdir -p "$bin" "$(dirname "$root")"
 if [[ ! -d "$root/feroku" ]]; then
-    mkdir "$root"
-    curl -fsSL https://codeload.github.com/i-execute/Feroku/tar.gz/refs/heads/develop | tar -xz --strip-components=1 -C "$root"
+    mkdir -p "$root"
+    if [[ -n "$(ls -A "$root")" ]]; then
+        printf '%s\n' "Installation directory is not empty: $root" >&2
+        exit 1
+    fi
+    archive="$(mktemp)"
+    trap 'unlink "$archive"' EXIT
+    curl -fsSL --connect-timeout 10 --max-time 60 --retry 2 -o "$archive" https://codeload.github.com/i-execute/Feroku/tar.gz/refs/heads/develop
+    tar -xzf "$archive" --strip-components=1 -C "$root"
+    unlink "$archive"
+    trap - EXIT
 fi
 cd "$root"
 python3 -c 'import curses, sys; sys.exit(sys.version_info < (3, 10))' || {
