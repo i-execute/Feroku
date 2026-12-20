@@ -739,29 +739,32 @@ class Feroku:
                     "." if pref is None else pref,
                 )
                 msg_text, entities = await bot._parse_message_text(text, "html")
-                msg = await bot.send_message(
-                    log_chat_id,
-                    msg_text,
-                    formatting_entities=entities,
-                    reply_to=message_thread_id,
-                    link_preview=False,
-                )
-                peer = await bot.get_input_entity(log_chat_id)
-                current = await bot.get_messages(log_chat_id, ids=msg.id)
-                await bot(EditMessageRequest(
-                    peer=peer,
-                    id=msg.id,
-                    message=msg_text,
-                    media=InputMediaWebPage(
-                        url=FEROKU_IMAGE_URL,
-                        optional=True,
-                        force_large_media=True,
-                    ),
-                    invert_media=True,
-                    reply_markup=current.reply_markup if current else None,
-                    entities=entities,
-                    no_webpage=False,
-                ))
+                if handler.mod.config["rich_logs"]:
+                    await handler._send_log(msg_text, message_thread_id)
+                else:
+                    msg = await bot.send_message(
+                        log_chat_id,
+                        msg_text,
+                        formatting_entities=entities,
+                        reply_to=message_thread_id,
+                        link_preview=False,
+                    )
+                    peer = await bot.get_input_entity(log_chat_id)
+                    current = await bot.get_messages(log_chat_id, ids=msg.id)
+                    await bot(EditMessageRequest(
+                        peer=peer,
+                        id=msg.id,
+                        message=msg_text,
+                        media=InputMediaWebPage(
+                            url=FEROKU_IMAGE_URL,
+                            optional=True,
+                            force_large_media=True,
+                        ),
+                        invert_media=True,
+                        reply_markup=current.reply_markup if current else None,
+                        entities=entities,
+                        no_webpage=False,
+                    ))
             except Exception as badge_error:
                 logging.debug("Failed to send badge photo: %s", badge_error)
             logging.debug(
