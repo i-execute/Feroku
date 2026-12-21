@@ -28,7 +28,7 @@ class RichControls(unittest.IsolatedAsyncioTestCase):
         manager._bot = TelethonBot(manager._bot_client)
         manager.bot._call_inline = AsyncMock()
         self.manager = manager
-        self.module = SimpleNamespace(inline=manager, config={"rich_mode": True})
+        self.module = SimpleNamespace(inline=manager, config={"RICH_MODE": True})
         self.inline_id = types.InputBotInlineMessageID(1, 2, 3)
 
         async def invoke(uid, *args, **kwargs):
@@ -113,12 +113,12 @@ class RichControls(unittest.IsolatedAsyncioTestCase):
         await system_ui.edit(self.module, entered.await_args.args[0], "Next", reply_markup=rows[2:])
         self.assertNotIn(token, self.request())
         self.assertEqual(len(unit["buttons"]), 1)
-        self.module.config["rich_mode"] = False
+        self.module.config["RICH_MODE"] = False
         await system_ui.edit(self.module, form, "Plain", reply_markup=rows)
         edit = self.manager._bot_client.edit_message.await_args
         self.assertEqual(edit.args[-1], "Plain")
         self.assertEqual(len(edit.kwargs["buttons"]), 3)
-        self.module.config["rich_mode"] = True
+        self.module.config["RICH_MODE"] = True
         await system_ui.edit(self.module, form, "Rich", reply_markup=rows)
         self.assertEqual(self.request().count("<tg-button-row"), 3)
         self.assertFalse(self.manager._custom_map)
@@ -129,7 +129,7 @@ class RichControls(unittest.IsolatedAsyncioTestCase):
         config = Config()
         config.inline = self.manager
         config.allmodules = SimpleNamespace(modules=[], libraries=[])
-        config.config["cfg_emoji"] = '<tg-emoji emoji-id="5389032763510795246">X</tg-emoji>'
+        config.config["CONFIG_EMOJI"] = '<tg-emoji emoji-id="5389032763510795246">X</tg-emoji>'
         message = types.Message(id=83, peer_id=types.PeerUser(1), message=".cfg", out=True)
         message.delete = AsyncMock()
 
@@ -143,7 +143,7 @@ class RichControls(unittest.IsolatedAsyncioTestCase):
         message.delete.assert_awaited_once()
         html = self.request()
         self.assertEqual(self.initial, html)
-        self.assertIn(config.config["cfg_emoji"], html)
+        self.assertIn(config.config["CONFIG_EMOJI"], html)
         self.assertIn("<tg-button-row", html)
         request = self.manager.bot._call_inline.await_args.args[1]
         self.assertEqual(request.entities[0].document_id, 5389032763510795246)
@@ -160,7 +160,7 @@ class RichControls(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.manager.bot._call_inline.await_count, 2)
         call.data = unit["buttons"][-1][0]["_callback_data"].encode()
         await self.manager._callback_query_handler(call)
-        self.assertIn(config.config["cfg_emoji"], self.request())
+        self.assertIn(config.config["CONFIG_EMOJI"], self.request())
         self.assertIn("<tg-button-row", self.request())
 
     async def test_rich_toggle_replaces_keyboard(self):
@@ -183,7 +183,7 @@ class RichControls(unittest.IsolatedAsyncioTestCase):
                 chat_id=None, message_id=None, id=1, answer=AsyncMock(),
             )
             await self.manager._callback_query_handler(call)
-            self.assertEqual(settings.config["rich_mode"], enabled)
+            self.assertEqual(settings.config["RICH_MODE"], enabled)
             if not enabled:
                 edit = self.manager._bot_client.edit_message.await_args
                 self.assertEqual(edit.kwargs["buttons"][0][0].text, "Enable")

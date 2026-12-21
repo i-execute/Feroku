@@ -32,7 +32,7 @@ class Translator(loader.Module):
         self.config = loader.ModuleConfig(
             system_ui.rich_option(),
             loader.ConfigValue(
-                "only_text",
+                "ONLY_TEXT",
                 False,
                 lambda: self.strings["only_text_doc"],
                 validator=loader.validators.Boolean(),
@@ -87,7 +87,7 @@ class Translator(loader.Module):
                 result.result[0].text,
                 result.result[0].entities,
             )
-            if self.config["only_text"]:
+            if self.config["ONLY_TEXT"]:
                 await system_ui.answer(self, message, translated)
             else:
                 await system_ui.answer(self,

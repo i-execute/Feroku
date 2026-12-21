@@ -19,7 +19,7 @@ from telethon.tl.types import (
 
 from feroku import loader, security
 from feroku._compat import install_client_compat
-from feroku._compat_database import migrate_database_items
+from feroku._compat_database import _SYSTEM_OPTIONS, migrate_database_items, prepare_backup_database
 from feroku.database import Database, NoAssetsChannel, NoContentChannel
 from feroku.inline.list import MAX_PAGES, Pages
 from feroku.inline.screens import Screen
@@ -71,15 +71,62 @@ class CompatDatabaseTests(unittest.TestCase):
         help_section = result["Help"]
         self.assertIn("HiddenMod", help_section["hide"])
         help_config = help_section["__config__"]
-        self.assertEqual(help_config["banner_url"], "https://example/help.png")
-        self.assertFalse(help_config["media_quote"])
-        self.assertTrue(help_config["rich_mode"])
+        self.assertEqual(help_config["BANNER_URL"], "https://example/help.png")
+        self.assertFalse(help_config["QUOTE_MEDIA"])
+        self.assertTrue(help_config["RICH_MODE"])
         tester = result["Tester"]["__config__"]
-        self.assertTrue(tester["force_send_all"])
-        self.assertEqual(tester["tglog_level"], "WARNING")
+        self.assertTrue(tester["FORCE_SEND_ALL"])
+        self.assertEqual(tester["LOG_LEVEL"], "WARNING")
         settings = result["Settings"]["__config__"]
         self.assertFalse(settings["show_restart"])
         self.assertEqual(settings["custom_link"], "https://example/link")
+
+    def test_restore_system_options_and_preserve_third_party_data(self):
+        external = {"__config__": {"rich_mode": False, "hint": "", "tglog_level": 0}}
+        source = {
+            "LoaderMod": {"__config__": {
+                "MODULES_REPO": "https://a/full.txt",
+                "ADDITIONAL_REPOS": ["https://b", "https://a"],
+                "command_emoji": ">", "show_banner": False, "rich_mode": False,
+            }},
+            "Installer": {"__config__": {"modules_repo": ["https://c"]}},
+            "CoreMod": {"__config__": {"allow_nonstandart_prefixes": True}},
+            "TerminalMod": {"__config__": {"command_protect": False}},
+            "ExecutorMod": {"__config__": {"FLOOD_WAIT_PROTECT": 0}},
+            "HerokuConfigMod": {"__config__": {"cfg_emoji": "X"}},
+            "TestMod": {"__config__": {"rich_mode": True, "custom_message_1": "{ping}"}},
+            "Tester": {"__config__": {"rich_mode": False, "hint": "", "unknown": 0}},
+            "Help": {"__config__": {"RICH_MODE": False, "rich_mode": True, "media_quote": True}},
+            "ExternalMod": external,
+        }
+        db = Database(Mock())
+        db.update(source)
+        self.assertEqual(db["Installer"]["__config__"], {
+            "MODULE_REPOSITORIES": ["https://a", "https://b", "https://c"],
+            "COMMAND_EMOJI": ">", "SHOW_MODULE_PREVIEW": False, "RICH_MODE": False,
+        })
+        self.assertEqual(db["Executor"]["__config__"], {
+            "COMMAND_PROTECT": False, "FLOOD_WAIT_PROTECT": 0,
+        })
+        self.assertTrue(db["Settings"]["__config__"]["ALLOW_NONSTANDARD_PREFIXES"])
+        self.assertEqual(db["Config"]["__config__"]["CONFIG_EMOJI"], "X")
+        self.assertEqual(db["Tester"]["__config__"], {
+            "RICH_MODE": False, "CUSTOM_MESSAGE": "{ping}", "PING_HINT": "", "unknown": 0,
+        })
+        self.assertEqual(db["Help"]["__config__"], {"RICH_MODE": False, "QUOTE_MEDIA": True})
+        self.assertEqual(db["ExternalMod"], external)
+        self.assertIn("rich_mode", source["Tester"]["__config__"])
+        self.assertEqual(prepare_backup_database(dict(db)), dict(db))
+
+    def test_legacy_config_keys_for_all_core_modules(self):
+        for owner, options in _SYSTEM_OPTIONS.items():
+            with self.subTest(owner=owner):
+                expected = {key: False for key in (*options, "RICH_MODE")}
+                if owner == "Installer":
+                    expected["MODULE_REPOSITORIES"] = []
+                config = {key.lower(): value for key, value in expected.items()}
+                result = migrate_database_items({owner: {"__config__": config}})
+                self.assertEqual(result[owner]["__config__"], expected)
 
     def test_runtime_legacy_reads_writes_pointers_and_direct_assignment(self):
         db = Database(Mock())
@@ -298,7 +345,7 @@ class ExecutorAndTopicRegressionTests(unittest.IsolatedAsyncioTestCase):
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         self.assertEqual(
             digest,
-            "5d5c0ca457468aa4a284dac0d635472e39f97a7de656d7d6637bfaa0f64655bb",
+            "51480ce5ba749274fd7559c5c24fbf75720e04eb47265548bba1e871c4355a6c",
         )
         from feroku.Modules.Executor import (
             alias_prelude,
@@ -375,7 +422,12 @@ class SystemModuleTests(unittest.IsolatedAsyncioTestCase):
             },
         )
         for module in loaded:
-            self.assertIs(module.config["rich_mode"], True, type(module).__name__)
+            owner = type(module).__name__
+            self.assertIs(module.config["RICH_MODE"], True, owner)
+            self.assertEqual(set(module.config), {*_SYSTEM_OPTIONS[owner], "RICH_MODE"})
+            for key in module.config:
+                self.assertRegex(key, r"^[A-Z][A-Z0-9_]*$")
+                self.assertTrue(module.config.getdoc(key), (owner, key))
         created = set(asyncio.all_tasks()) - before - {asyncio.current_task()}
         for task in created:
             task.cancel()
@@ -390,29 +442,29 @@ class SystemModuleTests(unittest.IsolatedAsyncioTestCase):
 
         expected = {
             Help: {
-                "banner_url",
-                "desc_icon",
-                "empty_emoji",
-                "invert_media",
-                "media_quote",
-                "rich_mode",
+                "BANNER_URL",
+                "DESCRIPTION_EMOJI",
+                "EMPTY_EMOJI",
+                "INVERT_MEDIA",
+                "QUOTE_MEDIA",
+                "RICH_MODE",
             },
-            Installer: {"modules_repo", "rich_mode"},
+            Installer: {"MODULE_REPOSITORIES", "RICH_MODE"},
             Settings: {
-                "alias_emoji",
-                "allow_nonstandart_prefixes",
-                "keep_message_state",
-                "rich_mode",
+                "ALIAS_EMOJI",
+                "ALLOW_NONSTANDARD_PREFIXES",
+                "KEEP_MESSAGE_STATE",
+                "RICH_MODE",
             },
             Tester: {
-                "custom_message",
-                "disable_internet_warn",
-                "force_send_all",
-                "ignore_common",
-                "rich_mode",
-                "tglog_level",
+                "CUSTOM_MESSAGE",
+                "DISABLE_INTERNET_WARNING",
+                "FORCE_SEND_ALL",
+                "IGNORE_COMMON",
+                "RICH_MODE",
+                "LOG_LEVEL",
             },
-            Translator: {"only_text"},
+            Translator: {"ONLY_TEXT"},
         }
         for cls, keys in expected.items():
             self.assertTrue(keys.issubset(set(cls().config.keys())), cls.__name__)

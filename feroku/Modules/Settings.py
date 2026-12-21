@@ -41,24 +41,24 @@ class Settings(loader.Module):
     def __init__(self):
         self.config = loader.ModuleConfig(
             loader.ConfigValue(
-                "allow_nonstandart_prefixes",
+                "ALLOW_NONSTANDARD_PREFIXES",
                 False,
                 lambda: self.strings["allow_nonstandart_prefixes_doc"],
                 validator=loader.validators.Boolean(),
             ),
             loader.ConfigValue(
-                "alias_emoji",
+                "ALIAS_EMOJI",
                 "→",
                 lambda: self.strings["alias_emoji_doc"],
             ),
             loader.ConfigValue(
-                "rich_mode",
+                "RICH_MODE",
                 True,
                 lambda: self.strings["rich_mode_doc"],
                 validator=loader.validators.Boolean(),
             ),
             loader.ConfigValue(
-                "keep_message_state",
+                "KEEP_MESSAGE_STATE",
                 True,
                 lambda: self.strings["keep_message_state_doc"],
                 validator=loader.validators.Boolean(),
@@ -76,7 +76,7 @@ class Settings(loader.Module):
         prefix = utils.escape_html(self.get_prefix())
         lines = [
             self.strings["aliases_list_line"].format(
-                emoji=self.config["alias_emoji"],
+                emoji=self.config["ALIAS_EMOJI"],
                 prefix=prefix,
                 alias=utils.escape_html(alias),
                 command=utils.escape_html(command),
@@ -91,7 +91,7 @@ class Settings(loader.Module):
             await system_ui.answer(self, message, self.strings["aliases_empty"])
             return
 
-        if self.config["rich_mode"]:
+        if self.config["RICH_MODE"]:
             await utils.answer_with_media_fallback(
                 message,
                 rich_message=(
@@ -130,7 +130,7 @@ class Settings(loader.Module):
             or any(character.isspace() for character in prefix)
             or (
                 len(prefix) != 1
-                and not self.config["allow_nonstandart_prefixes"]
+                and not self.config["ALLOW_NONSTANDARD_PREFIXES"]
             )
         ):
             await system_ui.answer(self, message, self.strings["prefix_incorrect"])
@@ -153,24 +153,33 @@ class Settings(loader.Module):
         text, rows = self._rich_panel()
         await system_ui.form(self, text, message, reply_markup=rows, force_me=True)
 
-    def _rich_panel(self):
-        enabled = self.config["rich_mode"]
-        state = "Enabled" if enabled else "Disabled"
-        return f"<b>Rich messages</b>\n<blockquote>{state}</blockquote>", [[{
-            "text": "Disable" if enabled else "Enable",
-            "callback": self._toggle_rich,
-            "args": (not enabled,),
-            "style": "danger" if enabled else "success",
-        }]]
-
-    async def _toggle_rich(self, call, enabled):
+    def _rich_options(self):
         for module in self.allmodules.modules:
             if not module.__origin__.startswith("<core"):
                 continue
-            for key in ("rich_mode", "rich_logs"):
+            for key in ("RICH_MODE", "RICH_LOGS"):
                 if key in getattr(module, "config", {}):
-                    module.config[key] = enabled
-                    module.pointer("__config__", {})[key] = enabled
+                    yield module, key
+
+    def _rich_panel(self):
+        states = {module.config[key] for module, key in self._rich_options()}
+        state = "Mixed" if len(states) > 1 else "Enabled" if True in states else "Disabled"
+        buttons = [
+            {
+                "text": "Enable" if enabled else "Disable",
+                "callback": self._toggle_rich,
+                "args": (enabled,),
+                "style": "success" if enabled else "danger",
+            }
+            for enabled in (True, False)
+            if states != {enabled}
+        ]
+        return f"<b>Rich messages</b>\n<blockquote>{state}</blockquote>", [buttons]
+
+    async def _toggle_rich(self, call, enabled):
+        for module, key in self._rich_options():
+            module.config[key] = enabled
+            module.pointer("__config__", {})[key] = enabled
         text, rows = self._rich_panel()
         await system_ui.edit(self, call, text, reply_markup=rows)
 

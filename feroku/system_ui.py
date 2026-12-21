@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 def rich_option():
     return loader.ConfigValue(
-        "rich_mode",
+        "RICH_MODE",
         True,
         "Use Rich messages. Disable to display standard HTML.",
         validator=loader.validators.Boolean(),
@@ -53,7 +53,7 @@ def _premium_html(text):
 
 async def edit(module, call, text=None, reply_markup=None, *, copy_buttons=False, **kwargs):
     if (
-        module.config["rich_mode"]
+        module.config["RICH_MODE"]
         and isinstance(call, InlineMessage)
         and text
         and (reply_markup or not _premium_html(text))
@@ -81,7 +81,7 @@ async def form(module, text, message, reply_markup=None, **kwargs):
     media = any(
         kwargs.get(k) for k in ("photo", "file", "gif", "audio", "video", "location")
     )
-    if module.config["rich_mode"] and not media and (reply_markup or not _premium_html(text)):
+    if module.config["RICH_MODE"] and not media and (reply_markup or not _premium_html(text)):
         try:
             result = await module.inline.form(
                 text,
@@ -102,10 +102,10 @@ async def answer(module, message, response="", *, rich_message=None, **kwargs):
     if isinstance(message, InlineMessage) and isinstance(response, str):
         await edit(module, message, rich_message or response, **kwargs)
         return message
-    if module.config["rich_mode"] and kwargs.get("reply_markup") and isinstance(response, str):
+    if module.config["RICH_MODE"] and kwargs.get("reply_markup") and isinstance(response, str):
         return await form(module, rich_message or response, message, **kwargs)
     if (
-        module.config["rich_mode"]
+        module.config["RICH_MODE"]
         and isinstance(response, str)
         and not kwargs.get("file")
     ):
@@ -144,11 +144,11 @@ def module_commands(commands, inline_handlers, prefix, bot, config, undoc):
         if aliases:
             command += " (" + ", ".join(aliases) + ")"
         doc = utils.escape_html(inspect.getdoc(handler) or undoc)
-        rows.append(f'{config["command_emoji"]} {command} {doc}')
+        rows.append(f'{config["COMMAND_EMOJI"]} {command} {doc}')
     for name, handler in sorted(inline_handlers.items()):
         command = utils.escape_html(f"@{bot} {name}")
         doc = utils.escape_html(inspect.getdoc(handler) or undoc)
-        rows.append(f'{config["inline_emoji"]} <code>{command}</code> {doc}')
+        rows.append(f'{config["INLINE_EMOJI"]} <code>{command}</code> {doc}')
     return rows
 
 

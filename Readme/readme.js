@@ -380,7 +380,9 @@
         ["`.backup`", "Create a backup and get a link to it."],
         ["`.restart`", "Restart Feroku using local module files."]
       ]},
-      { type: "p", text: "To browse [i-execute/Modules](https://github.com/i-execute/Modules), add `https://github.com/i-execute/Modules` to `Installer` → `modules_repo` in `.cfg`. Only install modules you trust." },
+      { type: "p", text: "Use `.rich` to change all system modules at once. For one module, open `.cfg` and set `RICH_MODE` (enabled by default). `Tester` → `RICH_LOGS` controls log formatting separately." },
+      { type: "p", text: "Feroku automatically maps supported settings from older Feroku, Heroku and Ataraxia databases on startup and during `.restore`." },
+      { type: "p", text: "To browse [i-execute/Modules](https://github.com/i-execute/Modules), add `https://github.com/i-execute/Modules` to `Installer` → `MODULE_REPOSITORIES` in `.cfg`. Only install modules you trust." },
       { type: "p", text: "**Before running `.restart f`, create a backup with `.backup`.** This command removes database entries for absent modules and obsolete settings before restarting. It does not create a recovery copy." },
       { type: "p", text: "[Release checklist](Readme/3.1.0-checklist.md) · [Bundled modules](feroku/Modules) · [Tests](tests)" },
       { type: "block", key: "roadmap", title: "Feroku 3.1.0 roadmap", body: [

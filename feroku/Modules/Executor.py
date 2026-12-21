@@ -415,7 +415,7 @@ class Executor(loader.Module):
         "sudo_password_retry": "<b>Enter the sudo password again</b>",
     }
 
-    COMMAND_PROTECT = "command_protect"
+    COMMAND_PROTECT = "COMMAND_PROTECT"
     DEFAULT_EXTRA_PATH = (
         "~/.local/bin:~/bin:~/.deno/bin:~/.hermes/bin:"
         "~/.cargo/bin:~/.bun/bin:/snap/bin"
@@ -466,7 +466,7 @@ class Executor(loader.Module):
                 validator=loader.validators.Boolean(),
             ),
             loader.ConfigValue(
-                "eval_debug_loop",
+                "EVAL_DEBUG_LOOP",
                 True,
                 lambda: self.strings["eval_debug_loop"],
                 validator=loader.validators.Boolean(),
@@ -716,7 +716,7 @@ class Executor(loader.Module):
         state = [await system_ui.answer(self, message, self._eval_status(args, 0))]
         timer = (
             asyncio.create_task(self._eval_debug_timer(state, args, started))
-            if self.config["eval_debug_loop"]
+            if self.config["EVAL_DEBUG_LOOP"]
             else None
         )
         output_print = StringIO()

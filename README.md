@@ -56,7 +56,11 @@ Feroku uses the `feroku.service` systemd user unit when available. For a service
 | `.backup` | Create a backup and get a link to it. |
 | `.restart` | Restart Feroku using local module files. |
 
-To browse [i-execute/Modules](https://github.com/i-execute/Modules), add `https://github.com/i-execute/Modules` to `Installer` → `modules_repo` in `.cfg`. Only install modules you trust.
+Use `.rich` to change all system modules at once. For one module, open `.cfg` and set `RICH_MODE` (enabled by default). `Tester` → `RICH_LOGS` controls log formatting separately.
+
+Feroku automatically maps supported settings from older Feroku, Heroku and Ataraxia databases on startup and during `.restore`.
+
+To browse [i-execute/Modules](https://github.com/i-execute/Modules), add `https://github.com/i-execute/Modules` to `Installer` → `MODULE_REPOSITORIES` in `.cfg`. Only install modules you trust.
 
 **Before running `.restart f`, create a backup with `.backup`.** This command removes database entries for absent modules and obsolete settings before restarting. It does not create a recovery copy.
 

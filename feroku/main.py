@@ -734,7 +734,7 @@ class Feroku:
                     "</blockquote>"
                 )
                 msg_text, entities = await bot._parse_message_text(text, "html")
-                if handler.mod.config["rich_logs"]:
+                if handler.mod.config["RICH_LOGS"]:
                     await handler._send_log(msg_text, message_thread_id)
                 else:
                     msg = await bot.send_message(

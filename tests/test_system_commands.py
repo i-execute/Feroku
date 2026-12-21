@@ -84,7 +84,7 @@ class SystemCommands(unittest.IsolatedAsyncioTestCase):
         ):
             for rich in (True, False):
                 for mod in registry.modules:
-                    mod.config["rich_mode"] = rich
+                    mod.config["RICH_MODE"] = rich
                 for command in (
                     sorted(expected)
                     + [
@@ -259,7 +259,7 @@ class SystemCommands(unittest.IsolatedAsyncioTestCase):
             ))
             self.assertIn('type="copy_text" text=".carddemo"', help_card)
             self.assertIn('type="copy_text" text="CardDemo"', help_card)
-            self.registry.commands["help"].__self__.config["show_preview_in_help"] = False
+            self.registry.commands["help"].__self__.config["SHOW_MODULE_PREVIEW"] = False
             await self.registry.commands["help"](message)
             self.assertNotIn("<img", send.await_args.kwargs["rich_message"])
 
@@ -292,7 +292,7 @@ class SystemCommands(unittest.IsolatedAsyncioTestCase):
             return_value=SimpleNamespace(result=[translated])
         )
         for rich in (True, False):
-            executor.config["rich_mode"] = translator.config["rich_mode"] = rich
+            executor.config["RICH_MODE"] = translator.config["RICH_MODE"] = rich
             for command, expected in (
                 ("e 6 * 7", "42"),
                 ("exec printf %s 123", "123</code>"),

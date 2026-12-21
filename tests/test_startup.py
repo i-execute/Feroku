@@ -17,7 +17,7 @@ class StartupTests(unittest.IsolatedAsyncioTestCase):
         parse = AsyncMock(return_value=("started", []))
         client.feroku_inline.bot.client._parse_message_text = parse
         handler = MagicMock()
-        handler.mod.config = {"rich_logs": True}
+        handler.mod.config = {"RICH_LOGS": True}
         handler.get_logs_topic_id = AsyncMock(return_value=42)
         handler._send_log = AsyncMock()
         with TemporaryDirectory() as root, patch.object(main, "BASE_PATH", root), patch.object(

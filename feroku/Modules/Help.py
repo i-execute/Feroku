@@ -53,61 +53,61 @@ class Help(loader.Module):
     def __init__(self):
         self.config = loader.ModuleConfig(
             loader.ConfigValue(
-                "core_emoji",
+                "CORE_EMOJI",
                 "→",
                 lambda: self.strings["core_emoji_doc"],
             ),
             loader.ConfigValue(
-                "plain_emoji",
+                "EXTERNAL_EMOJI",
                 "→",
                 lambda: self.strings["plain_emoji_doc"],
             ),
             loader.ConfigValue(
-                "empty_emoji",
+                "EMPTY_EMOJI",
                 "→",
                 lambda: self.strings["empty_emoji_doc"],
             ),
             loader.ConfigValue(
-                "desc_icon",
+                "DESCRIPTION_EMOJI",
                 "→",
                 lambda: self.strings["desc_icon_doc"],
             ),
             loader.ConfigValue(
-                "command_emoji",
+                "COMMAND_EMOJI",
                 "→",
                 lambda: self.strings["command_emoji_doc"],
             ),
             loader.ConfigValue(
-                "inline_emoji",
+                "INLINE_EMOJI",
                 "→",
                 lambda: self.strings["inline_emoji_doc"],
             ),
             loader.ConfigValue(
-                "banner_url",
+                "BANNER_URL",
                 None,
                 lambda: self.strings["banner_url_doc"],
                 validator=loader.validators.RandomLink(),
             ),
             loader.ConfigValue(
-                "media_quote",
+                "QUOTE_MEDIA",
                 "False",
                 lambda: self.strings["media_quote_doc"],
                 validator=loader.validators.Boolean(),
             ),
             loader.ConfigValue(
-                "invert_media",
+                "INVERT_MEDIA",
                 "False",
                 lambda: self.strings["invert_media_doc"],
                 validator=loader.validators.Boolean(),
             ),
             loader.ConfigValue(
-                "show_preview_in_help",
+                "SHOW_MODULE_PREVIEW",
                 True,
                 lambda: self.strings["show_preview_in_help"],
                 validator=loader.validators.Boolean(),
             ),
             loader.ConfigValue(
-                "rich_mode",
+                "RICH_MODE",
                 True,
                 lambda: self.strings["rich_mode_doc"],
                 validator=loader.validators.Boolean(),
@@ -116,7 +116,7 @@ class Help(loader.Module):
 
     def _module_emoji(self, module) -> str:
         return self.config[
-            "core_emoji" if module.__origin__.startswith("<core") else "plain_emoji"
+            "CORE_EMOJI" if module.__origin__.startswith("<core") else "EXTERNAL_EMOJI"
         ]
 
     def find_aliases(self, command: str) -> list:
@@ -184,20 +184,20 @@ class Help(loader.Module):
             if developer else ""
         )
         placeholders = list(utils.help_placeholders(module.__class__.__name__, self))
-        banner = system_ui.module_banner(source) if self.config["show_preview_in_help"] else None
+        banner = system_ui.module_banner(source) if self.config["SHOW_MODULE_PREVIEW"] else None
         notice = self.strings["not_exact"] if not exact else ""
         if module.__origin__.startswith("<core"):
             notice += self.strings["core_notice"]
         plain = title
         if description:
-            plain += f'\n{self.config["desc_icon"]} {description}'
+            plain += f'\n{self.config["DESCRIPTION_EMOJI"]} {description}'
         if lines:
             plain += "<blockquote expandable>" + "\n".join(lines) + "</blockquote>"
         if placeholders:
             plain += "<blockquote expandable>" + "\n".join(placeholders) + "</blockquote>"
         plain += credit + notice
 
-        if self.config["rich_mode"]:
+        if self.config["RICH_MODE"]:
             card = system_ui.module_card(
                 self.strings, title, description, lines,
                 placeholders, credit, banner, notice=notice,
@@ -251,17 +251,17 @@ class Help(loader.Module):
             args = args.replace(" -f", "").replace("-f", "")
             force = True
 
-        banner = str(self.config["banner_url"])
+        banner = str(self.config["BANNER_URL"])
 
-        if self.config["banner_url"] and self.config["media_quote"] is True:
-            banner = InputMediaWebPage(str(self.config["banner_url"]))
+        if self.config["BANNER_URL"] and self.config["QUOTE_MEDIA"] is True:
+            banner = InputMediaWebPage(str(self.config["BANNER_URL"]))
 
         if (
-            self.config["banner_url"] and self.client.feroku_me.premium is False
+            self.config["BANNER_URL"] and self.client.feroku_me.premium is False
         ):
-            banner = InputMediaWebPage(str(self.config["banner_url"]))
+            banner = InputMediaWebPage(str(self.config["BANNER_URL"]))
 
-        if not self.config["banner_url"]:
+        if not self.config["BANNER_URL"]:
             banner = None
 
         only_core = False
@@ -309,7 +309,7 @@ class Help(loader.Module):
                 target = core_empty if core else plain_empty
                 target.append(
                     "{} <code>{}</code>".format(
-                        self.config["empty_emoji"],
+                        self.config["EMPTY_EMOJI"],
                         name,
                     )
                 )
@@ -360,10 +360,10 @@ class Help(loader.Module):
 
             for command_name in inline_commands:
                 if first:
-                    tmp += f": ( {self.config['inline_emoji']} {command_name}"
+                    tmp += f": ( {self.config['INLINE_EMOJI']} {command_name}"
                     first = False
                 else:
-                    tmp += f" | {self.config['inline_emoji']} {command_name}"
+                    tmp += f" | {self.config['INLINE_EMOJI']} {command_name}"
 
             for placeholder in placeholders:
                 if first:
@@ -391,7 +391,7 @@ class Help(loader.Module):
             entries.append(self.strings["partial_load"])
 
         reply = self.strings["all_header"].format(available)
-        if self.config["rich_mode"]:
+        if self.config["RICH_MODE"]:
             core_entries = core_ + core_empty
             external_entries = plain_ + plain_empty
             if only_core:
@@ -405,8 +405,8 @@ class Help(loader.Module):
                 ]
             rich_message = (
                 (
-                    f'<figure><img src="{utils.escape_html(str(self.config["banner_url"]))}"/></figure>'
-                    if self.config["banner_url"]
+                    f'<figure><img src="{utils.escape_html(str(self.config["BANNER_URL"]))}"/></figure>'
+                    if self.config["BANNER_URL"]
                     else ""
                 )
                 + reply
@@ -434,5 +434,5 @@ class Help(loader.Module):
             message,
             f"{reply}\n<blockquote expandable>{module_list}</blockquote>",
             file=banner,
-            invert_media=self.config["invert_media"],
+            invert_media=self.config["INVERT_MEDIA"],
         )

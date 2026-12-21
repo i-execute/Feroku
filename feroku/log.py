@@ -270,7 +270,7 @@ class TelegramLogsHandler(logging.Handler):
     async def _send_log(self, text, topic_id, *, exception=False):
         mod = self._mod
         kwargs = {"message_thread_id": topic_id, "disable_notification": not exception}
-        if mod.config["rich_logs"]:
+        if mod.config["RICH_LOGS"]:
             source = telethon.extensions.html.parse(text)[0] if exception else text
             block = telethon.tl.types.PageBlockPreformatted(
                 telethon.tl.types.TextPlain(compact_lines(source)),

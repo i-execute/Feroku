@@ -157,7 +157,7 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
         client.build_reply_markup = MagicMock(return_value=None)
         client._get_response_message = MagicMock()
         logs._mod = SimpleNamespace(
-            config={"rich_logs": True, "rich_mode": False},
+            config={"RICH_LOGS": True, "RICH_MODE": False},
             logchat=7,
             inline=SimpleNamespace(bot=TelethonBot(client)),
         )
@@ -168,7 +168,7 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
         block = request.rich_message.blocks[0]
         self.assertIsInstance(block, types.PageBlockPreformatted)
         self.assertEqual(block.text.text, "a < b & c\nline")
-        logs._mod.config["rich_logs"] = False
+        logs._mod.config["RICH_LOGS"] = False
         await logs._send_log("a", 9)
         self.assertEqual(client.send_message.await_args.args, (7, "<code>a</code>"))
 
@@ -333,7 +333,7 @@ class LocalDemo(loader.Module):
         settings.allmodules = SimpleNamespace(modules=[settings, backup, external])
         with patch("feroku.system_ui.form", new_callable=AsyncMock) as form:
             await settings.rich(SimpleNamespace(message=".rich off"))
-            self.assertTrue(settings.config["rich_mode"])
+            self.assertTrue(settings.config["RICH_MODE"])
             rows = form.await_args.kwargs["reply_markup"]
         call = AsyncMock()
         for state in (False, True):
@@ -342,9 +342,22 @@ class LocalDemo(loader.Module):
             await button["callback"](call, *button["args"])
             rows = call.edit.await_args.kwargs["reply_markup"]
             for module in (settings, backup):
-                self.assertIs(module.config["rich_mode"], state)
-                self.assertIs(db[type(module).__name__]["__config__"]["rich_mode"], state)
-            self.assertTrue(external.config["rich_mode"])
+                self.assertIs(module.config["RICH_MODE"], state)
+                self.assertIs(db[type(module).__name__]["__config__"]["RICH_MODE"], state)
+            self.assertTrue(external.config["RICH_MODE"])
+
+        backup.config["RICH_MODE"] = False
+        backup.pointer("__config__", {})["RICH_MODE"] = False
+        text, rows = settings._rich_panel()
+        self.assertIn("Mixed", text)
+        self.assertEqual([button["args"] for button in rows[0]], [(True,), (False,)])
+        self.assertTrue(settings.config["RICH_MODE"])
+        restored = Backup()
+        from feroku import loader
+        registry = loader.Modules.__new__(loader.Modules)
+        registry._db = db
+        registry.send_config_one(restored, skip_hook=True)
+        self.assertIs(restored.config["RICH_MODE"], False)
 
     async def test_unload_requires_choice(self):
         from feroku.Modules.Installer import Installer
@@ -419,13 +432,47 @@ class LocalDemo(loader.Module):
                 send.await_args.kwargs["rich_message"],
                 r'type="copy_text" text="[0-9.]+ ms"',
             )
-            tester.config["rich_mode"] = False
+            tester.config["RICH_MODE"] = False
             with patch(
                 "feroku.utils.answer", new_callable=AsyncMock, return_value=message
             ):
                 await tester.ping(message)
             self.assertNotIn("rich_message", send.await_args.kwargs)
             self.assertIn("<code>", send.await_args.args[1])
+
+    async def test_restore_legacy_config_from_json_and_zip(self):
+        import io
+        import json
+        import zipfile
+        from feroku.Modules.Backup import Backup
+        from feroku.database import Database
+
+        payload = json.dumps({
+            "ataraxiaInfoMod": {"__config__": {"rich_mode": False, "help_banner_url": "https://a/b"}},
+            "HerokuConfigMod": {"__config__": {"cfg_emoji": "X"}},
+            "Help": {"__config__": {"media_quote": False}},
+            "Tester": {"__config__": {"custom_message": "{ping}", "rich_logs": False}},
+        }).encode()
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w") as output:
+            output.writestr("db.json", payload)
+        for data in (payload, archive.getvalue()):
+            module = Backup()
+            module._db = Database(MagicMock())
+            module._db.save = MagicMock(return_value=True)
+            module.invoke = AsyncMock()
+            reply = SimpleNamespace(media=True, download_media=AsyncMock(return_value=data))
+            message = SimpleNamespace(peer_id=1, get_reply_message=AsyncMock(return_value=reply))
+            with patch("feroku.system_ui.answer", new_callable=AsyncMock):
+                await module.restore(message)
+            module.invoke.assert_awaited_once_with("restart", peer=1)
+            self.assertEqual(module._db["Help"]["__config__"], {
+                "BANNER_URL": "https://a/b", "RICH_MODE": False, "QUOTE_MEDIA": False,
+            })
+            self.assertEqual(module._db["Config"]["__config__"], {"CONFIG_EMOJI": "X"})
+            self.assertEqual(module._db["Tester"]["__config__"], {
+                "CUSTOM_MESSAGE": "{ping}", "RICH_LOGS": False,
+            })
 
     async def test_backup_edits_progress(self):
         from feroku.Modules.Backup import Backup

@@ -153,7 +153,7 @@ class InstallerDownloads(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(card.count('type="copy_text"'), 8)
         for index in range(7):
             self.assertIn(f'text="!test{index}"', card)
-        installer.config["rich_mode"] = False
+        installer.config["RICH_MODE"] = False
         await system_ui.edit(installer, call, text, copy_buttons=True)
         plain = call.edit.await_args.args[0]
         self.assertNotIn("<tg-button", plain)

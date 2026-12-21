@@ -84,7 +84,7 @@ class Installer(loader.Module):
         "confirm_nuke": "<b>This will fully remove the userbot: stop service, delete systemd unit and ~/Feroku.</b>",
         "nuke": "Remove userbot",
         "nuking": "<b>Removing userbot...</b>",
-        "dlmall_no_repo": "<b>Add at least one modules repository:</b> <code>.cfg Installer modules_repo &lt;url&gt;</code>",
+        "dlmall_no_repo": "<b>Add at least one modules repository:</b> <code>.cfg Installer MODULE_REPOSITORIES &lt;url&gt;</code>",
         "dlmall_start": "<b>Installing all modules from</b> <code>{}</code>",
         "dlmall_progress": "<b>Downloading {}/{}</b>\n<blockquote>{}</blockquote>",
         "dlmall_installing": "<b>Installing {}/{}</b>",
@@ -108,13 +108,24 @@ class Installer(loader.Module):
 
         self.config = loader.ModuleConfig(
             loader.ConfigValue(
-                "modules_repo",
+                "SHOW_MODULE_PREVIEW",
+                True,
+                "Show the module banner after installation",
+                validator=loader.validators.Boolean(),
+            ),
+            loader.ConfigValue(
+                "COMMAND_EMOJI",
+                "",
+                "Command symbol. Leave empty to use the Help setting",
+            ),
+            loader.ConfigValue(
+                "MODULE_REPOSITORIES",
                 [],
                 lambda: self.strings["modules_repo_doc"],
                 validator=loader.validators.Series(loader.validators.String()),
             ),
             loader.ConfigValue(
-                "rich_mode",
+                "RICH_MODE",
                 True,
                 lambda: self.strings["rich_mode_doc"],
                 validator=loader.validators.Boolean(),
@@ -164,7 +175,7 @@ class Installer(loader.Module):
         self._db.save()
 
     def _repositories(self) -> list[str]:
-        configured = self.config["modules_repo"]
+        configured = self.config["MODULE_REPOSITORIES"]
         if isinstance(configured, str):
             configured = [configured]
         if not isinstance(configured, (list, tuple, set)):
@@ -784,7 +795,7 @@ class Installer(loader.Module):
 
         developer = re.search(r"# ?meta developer: ?(.+)", doc)
         developer = developer.group(1) if developer else False
-        banner = system_ui.module_banner(doc)
+        banner = system_ui.module_banner(doc) if self.config["SHOW_MODULE_PREVIEW"] else None
         banner_kwargs = (
             {
                 "file": InputMediaWebPage(banner, optional=True),
@@ -1134,7 +1145,7 @@ class Installer(loader.Module):
             return re.sub(r"\n{2,}", "\n", "\n".join(sections)).strip()
 
         async def answer_loaded():
-            if self.config["rich_mode"]:
+            if self.config["RICH_MODE"]:
                 card = system_ui.module_card(
                     self.strings, title, mod_doc, modhelp, placeholders, developer,
                     banner, dependencies=depends_from,
@@ -1154,11 +1165,17 @@ class Installer(loader.Module):
             return True
 
         help_module = self.lookup("help")
+        symbols = {
+            "COMMAND_EMOJI": self.config["COMMAND_EMOJI"] or (
+                help_module.config["COMMAND_EMOJI"] if help_module else "→"
+            ),
+            "INLINE_EMOJI": help_module.config["INLINE_EMOJI"] if help_module else "→",
+        }
         modhelp = system_ui.module_commands(
             instance.commands,
             instance.inline_handlers if self.inline.init_complete else {},
             self.get_prefix(), self.inline.bot_username,
-            help_module.config if help_module else {"command_emoji": "→", "inline_emoji": "→"},
+            symbols,
             self.strings["undoc"],
         )
 

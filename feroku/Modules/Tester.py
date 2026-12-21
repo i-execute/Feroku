@@ -51,14 +51,14 @@ class Tester(loader.Module):
         self._memory = {}
         self.config = loader.ModuleConfig(
             loader.ConfigValue(
-                "force_send_all",
+                "FORCE_SEND_ALL",
                 False,
                 lambda: self.strings["force_send_all_doc"],
                 validator=loader.validators.Boolean(),
                 on_change=self._pass_config_to_logger,
             ),
             loader.ConfigValue(
-                "tglog_level",
+                "LOG_LEVEL",
                 "ERROR",
                 lambda: self.strings["tglog_level_doc"],
                 validator=loader.validators.Choice(
@@ -75,20 +75,20 @@ class Tester(loader.Module):
                 on_change=self._pass_config_to_logger,
             ),
             loader.ConfigValue(
-                "ignore_common",
+                "IGNORE_COMMON",
                 True,
                 lambda: self.strings["ignore_common_doc"],
                 validator=loader.validators.Boolean(),
                 on_change=self._pass_config_to_logger,
             ),
             loader.ConfigValue(
-                "disable_internet_warn",
+                "DISABLE_INTERNET_WARNING",
                 False,
                 lambda: self.strings["disable_internet_warn_doc"],
                 validator=loader.validators.Boolean(),
             ),
             loader.ConfigValue(
-                "custom_message",
+                "CUSTOM_MESSAGE",
                 self.strings["default_message"],
                 lambda: (
                     self.strings["configping"]
@@ -104,43 +104,43 @@ class Tester(loader.Module):
                 validator=loader.validators.String(),
             ),
             loader.ConfigValue(
-                "hint",
+                "PING_HINT",
                 None,
                 lambda: self.strings["hint"],
                 validator=loader.validators.String(),
             ),
             loader.ConfigValue(
-                "ping_emoji",
+                "PING_EMOJI",
                 "→",
                 lambda: self.strings["ping_emoji"],
                 validator=loader.validators.String(),
             ),
             loader.ConfigValue(
-                "banner_url",
+                "BANNER_URL",
                 None,
                 lambda: self.strings["banner_url"],
                 validator=loader.validators.RandomLink(),
             ),
             loader.ConfigValue(
-                "quote_media",
+                "QUOTE_MEDIA",
                 False,
                 lambda: self.strings["quote_media_doc"],
                 validator=loader.validators.Boolean(),
             ),
             loader.ConfigValue(
-                "rich_logs",
+                "RICH_LOGS",
                 True,
                 "Send Telegram logs as Rich code blocks",
                 validator=loader.validators.Boolean(),
             ),
             loader.ConfigValue(
-                "rich_mode",
+                "RICH_MODE",
                 True,
                 lambda: self.strings["rich_mode_doc"],
                 validator=loader.validators.Boolean(),
             ),
             loader.ConfigValue(
-                "invert_media",
+                "INVERT_MEDIA",
                 False,
                 lambda: self.strings["invert_media_doc"],
                 validator=loader.validators.Boolean(),
@@ -156,7 +156,7 @@ class Tester(loader.Module):
             return
         handler.set_client_options(
             client_id,
-            force_send_all=self.config["force_send_all"],
+            force_send_all=self.config["FORCE_SEND_ALL"],
             tg_level={
                 "ALL": 0,
                 "DEBUG": 10,
@@ -165,8 +165,8 @@ class Tester(loader.Module):
                 "ERROR": 40,
                 "CRITICAL": 50,
                 "DISABLE": 50000,
-            }[self.config["tglog_level"]],
-            ignore_common=self.config["ignore_common"],
+            }[self.config["LOG_LEVEL"]],
+            ignore_common=self.config["IGNORE_COMMON"],
         )
 
     @loader.command()
@@ -174,38 +174,38 @@ class Tester(loader.Module):
         """Measure userbot response time."""
         start = time.perf_counter_ns()
         message = await system_ui.answer(self, message, self.strings["loading"])
-        banner = str(self.config["banner_url"])
+        banner = str(self.config["BANNER_URL"])
 
-        if self.config["banner_url"] and self.config["quote_media"] is True:
-            banner = InputMediaWebPage(str(self.config["banner_url"]), optional=True)
+        if self.config["BANNER_URL"] and self.config["QUOTE_MEDIA"] is True:
+            banner = InputMediaWebPage(str(self.config["BANNER_URL"]), optional=True)
 
-        elif not self.config["banner_url"]:
+        elif not self.config["BANNER_URL"]:
             banner = None
 
         data = {
             "ping": round((time.perf_counter_ns() - start) / 10**6, 3),
             "uptime": utils.formatted_uptime(),
             "ping_hint": (
-                (self.config["hint"]) if random.choice([0, 0, 1]) == 1 else ""
+                (self.config["PING_HINT"]) if random.choice([0, 0, 1]) == 1 else ""
             ),
-            "ping_emoji": self.config["ping_emoji"],
+            "ping_emoji": self.config["PING_EMOJI"],
             "hostname": lib_platform.node(),
             "user": getpass.getuser(),
             "platform": utils.get_platform_name(),
             "img": (
-                f'<img src="{utils.escape_html(str(self.config["banner_url"]))}"/>'
-                if self.config["rich_mode"] and self.config["banner_url"]
+                f'<img src="{utils.escape_html(str(self.config["BANNER_URL"]))}"/>'
+                if self.config["RICH_MODE"] and self.config["BANNER_URL"]
                 else ""
             ),
         }
-        data = await utils.get_placeholders(data, self.config["custom_message"])
+        data = await utils.get_placeholders(data, self.config["CUSTOM_MESSAGE"])
         try:
-            placeholders_msg = self.config["custom_message"].format(**data)
+            placeholders_msg = self.config["CUSTOM_MESSAGE"].format(**data)
         except KeyError:
-            logger.exception("Missing placeholder in custom_message")
+            logger.exception("Missing placeholder in CUSTOM_MESSAGE")
             placeholders_msg = ""
 
-        if self.config["rich_mode"]:
+        if self.config["RICH_MODE"]:
             await system_ui.answer(
                 self, message, placeholders_msg,
                 rich_message=system_ui.copy_codes(placeholders_msg).replace("\r\n", "<br>").replace(
@@ -219,7 +219,7 @@ class Tester(loader.Module):
             message,
             placeholders_msg,
             file=banner,
-            invert_media=self.config["invert_media"],
+            invert_media=self.config["INVERT_MEDIA"],
         )
 
     async def client_ready(self):

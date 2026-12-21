@@ -46,23 +46,52 @@ _DATABASE_KEY_ALIASES = {
     ("Restart", "upd_msg"): "restart_message",
 }
 
-_CONFIG_KEY_ALIASES = {
-    "Help": {
-        "quote_media": "media_quote",
-    },
-    "FInfo": {
-        "custom_message1": "custom_message",
-        "custom_message_1": "custom_message",
-    },
-    "Info": {
-        "custom_message1": "custom_message",
-        "custom_message_1": "custom_message",
-    },
-    "Tester": {
-        "custom_message1": "custom_message",
-        "custom_message_1": "custom_message",
-    },
+_SYSTEM_OPTIONS = {
+    "Backup": (),
+    "Config": ("CONFIG_EMOJI",),
+    "Executor": (
+        "FLOOD_WAIT_PROTECT", "COMMAND_PROTECT", "EXTRA_PATH", "LOAD_ALIASES",
+        "EVAL_DEBUG_LOOP",
+    ),
+    "Help": (
+        "CORE_EMOJI", "EXTERNAL_EMOJI", "EMPTY_EMOJI", "DESCRIPTION_EMOJI",
+        "COMMAND_EMOJI", "INLINE_EMOJI", "BANNER_URL", "QUOTE_MEDIA",
+        "INVERT_MEDIA", "SHOW_MODULE_PREVIEW",
+    ),
+    "Installer": ("MODULE_REPOSITORIES", "SHOW_MODULE_PREVIEW", "COMMAND_EMOJI"),
+    "Restart": (),
+    "Security": (),
+    "Settings": ("ALLOW_NONSTANDARD_PREFIXES", "ALIAS_EMOJI", "KEEP_MESSAGE_STATE"),
+    "Tester": (
+        "FORCE_SEND_ALL", "LOG_LEVEL", "IGNORE_COMMON", "DISABLE_INTERNET_WARNING",
+        "CUSTOM_MESSAGE", "PING_HINT", "PING_EMOJI", "BANNER_URL", "QUOTE_MEDIA",
+        "RICH_LOGS", "INVERT_MEDIA",
+    ),
+    "Translator": ("ONLY_TEXT",),
 }
+
+_CONFIG_KEY_ALIASES = {
+    "Installer": {"SHOW_BANNER": "SHOW_MODULE_PREVIEW"},
+    "Config": {"CFG_EMOJI": "CONFIG_EMOJI"},
+    "Help": {
+        "PLAIN_EMOJI": "EXTERNAL_EMOJI",
+        "DESC_ICON": "DESCRIPTION_EMOJI",
+        "MEDIA_QUOTE": "QUOTE_MEDIA",
+        "SHOW_PREVIEW_IN_HELP": "SHOW_MODULE_PREVIEW",
+    },
+    "Settings": {"ALLOW_NONSTANDART_PREFIXES": "ALLOW_NONSTANDARD_PREFIXES"},
+    "Tester": {
+        "TGLOG_LEVEL": "LOG_LEVEL",
+        "DISABLE_INTERNET_WARN": "DISABLE_INTERNET_WARNING",
+        "CUSTOM_MESSAGE1": "CUSTOM_MESSAGE",
+        "CUSTOM_MESSAGE_1": "CUSTOM_MESSAGE",
+        "HINT": "PING_HINT",
+        "MEDIA_QUOTE": "QUOTE_MEDIA",
+    },
+    "FInfo": {"CUSTOM_MESSAGE1": "custom_message", "CUSTOM_MESSAGE_1": "custom_message"},
+}
+
+_REPOSITORY_KEYS = ("MODULE_REPOSITORIES", "MODULES_REPO", "ADDITIONAL_REPOS")
 
 
 def resolve_database_owner(owner):
@@ -105,19 +134,26 @@ def normalize_module_config(owner, value):
         return value
 
     owner = resolve_database_owner(owner)
-    result = dict(value)
-    for old_key, new_key in _CONFIG_KEY_ALIASES.get(owner, {}).items():
-        if old_key in result:
-            result.setdefault(new_key, result[old_key])
-            result.pop(old_key, None)
+    aliases = _CONFIG_KEY_ALIASES.get(owner, {})
+    options = _SYSTEM_OPTIONS.get(owner, ())
+    if owner in _SYSTEM_OPTIONS:
+        options = (*options, "RICH_MODE")
 
-    if owner == "Installer":
-        repositories = []
-        for key in ("modules_repo", "MODULES_REPO", "ADDITIONAL_REPOS"):
-            repositories.extend(_as_repository_list(result.pop(key, None)))
-        if repositories:
-            result["modules_repo"] = list(dict.fromkeys(repositories))
+    result = {}
+    repositories = {}
+    for key, item in value.items():
+        upper = key.upper() if isinstance(key, str) else key
+        if owner == "Installer" and upper in _REPOSITORY_KEYS:
+            repositories.setdefault(upper, []).extend(_as_repository_list(item))
+            continue
+        target = upper if upper in options else aliases.get(upper, key)
+        if key == target or target not in result:
+            result[target] = item
 
+    if repositories:
+        result["MODULE_REPOSITORIES"] = list(dict.fromkeys(
+            url for key in _REPOSITORY_KEYS for url in repositories.get(key, ())
+        ))
     return result
 
 
@@ -317,19 +353,14 @@ def _migrate_combined_info(result):
             help_section["hide"] = section["hide"]
         config = section.get("__config__")
         if isinstance(config, dict):
-            help_config = {}
+            shared = normalize_module_config("Help", config)
+            help_config = {
+                key: shared[key]
+                for key in ("SHOW_MODULE_PREVIEW", "QUOTE_MEDIA", "RICH_MODE", "INVERT_MEDIA")
+                if key in shared
+            }
             if "help_banner_url" in config:
-                help_config["banner_url"] = config["help_banner_url"]
-            for key in (
-                "show_preview_in_help",
-                "media_quote",
-                "rich_mode",
-                "invert_media",
-            ):
-                if key in config:
-                    help_config[key] = config[key]
-            if "quote_media" in config:
-                help_config["media_quote"] = config["quote_media"]
+                help_config["BANNER_URL"] = config["help_banner_url"]
             if help_config:
                 help_section["__config__"] = help_config
         if help_section:
@@ -346,36 +377,17 @@ def _merge_module_sections(owner, legacy, current):
     for section in (legacy, current):
         if not isinstance(section, dict):
             continue
-        config = normalize_module_config(owner, section.get("__config__"))
+        config = section.get("__config__")
         if isinstance(config, dict):
-            repositories.extend(_as_repository_list(config.get("modules_repo")))
+            repositories.extend(_as_repository_list(config.get("MODULE_REPOSITORIES")))
     if repositories:
         config = dict(merged.get("__config__", {}))
-        config["modules_repo"] = list(dict.fromkeys(repositories))
+        config["MODULE_REPOSITORIES"] = list(dict.fromkeys(repositories))
         merged["__config__"] = config
     return merged
 
 
 def _migrate_module_owners(result):
-    for owner in list(result):
-        if not isinstance(owner, str):
-            continue
-        target = _MODULE_OWNER_ALIASES.get(owner.casefold())
-        if not target or owner == target:
-            continue
-        legacy = result.pop(owner)
-        if isinstance(legacy, dict) and "__config__" in legacy:
-            legacy = dict(legacy)
-            legacy["__config__"] = normalize_module_config(
-                target,
-                legacy["__config__"],
-            )
-        result[target] = _merge_module_sections(
-            target,
-            legacy,
-            result.get(target),
-        )
-
     for owner, section in list(result.items()):
         if isinstance(section, dict) and "__config__" in section:
             section = dict(section)
@@ -384,6 +396,21 @@ def _migrate_module_owners(result):
                 section["__config__"],
             )
             result[owner] = section
+
+    result = _migrate_combined_info(result)
+    for owner in list(result):
+        if not isinstance(owner, str):
+            continue
+        target = _MODULE_OWNER_ALIASES.get(owner.casefold())
+        if not target or owner == target:
+            continue
+        legacy = result.pop(owner)
+        result[target] = _merge_module_sections(
+            target,
+            legacy,
+            result.get(target),
+        )
+
     return result
 
 
@@ -405,7 +432,6 @@ def migrate_database_items(value):
 
     result = _migrate_project_namespaces(dict(value))
     result = migrate_module_origin_storage(result)
-    result = _migrate_combined_info(result)
     result = migrate_module_alias_storage(result)
     result = _migrate_module_owners(result)
     return _migrate_database_keys(result)

@@ -95,7 +95,7 @@ class Config(loader.Module):
         self.config = loader.ModuleConfig(
             system_ui.rich_option(),
             loader.ConfigValue(
-                "cfg_emoji",
+                "CONFIG_EMOJI",
                 "→",
                 lambda: self.strings["cfg_emoji_doc"],
                 validator=loader.validators.String(),
@@ -1060,7 +1060,7 @@ class Config(loader.Module):
 
         module = self.lookup(mod)
         grouped = module.config.grouped_options()
-        cfg_emoji = str(self.config["cfg_emoji"]).strip()
+        cfg_emoji = str(self.config["CONFIG_EMOJI"]).strip()
 
         def fmt_value(option: str) -> str:
             value = self._get_inline_value(mod, option)
@@ -1356,7 +1356,7 @@ class Config(loader.Module):
 
         await system_ui.answer(self,
             call,
-            f"{self.config['cfg_emoji']} {self.strings['choose_core']}",
+            f"{self.config['CONFIG_EMOJI']} {self.strings['choose_core']}",
             reply_markup=[
                 [
                     {

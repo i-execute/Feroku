@@ -69,19 +69,12 @@ def module_placeholders(module_name: str) -> list[str]:
     return result
 
 def help_placeholders(module_name, self):
+    symbol = self.db.get("Help", "__config__", {}).get("COMMAND_EMOJI", "→")
     result = []
-    for placeholder_name, placeholder_data in custom_placeholders.items():
-        if placeholder_data.get("module_name") == module_name:
-            if placeholder_data.get("description") is not None:
-                result.append(
-                    self.db.get("Help", "__config__", None).get("command_emoji")
-                    + f" {{{placeholder_name}}} - {placeholder_data.get('description')}"
-                )
-            else:
-                result.append(
-                    self.db.get("Help", "__config__", None).get("command_emoji")
-                    + f" {{{placeholder_name}}} - No docs"
-                )
+    for name, data in custom_placeholders.items():
+        if data.get("module_name") == module_name:
+            description = data.get("description")
+            result.append(f"{symbol} {{{name}}} - {description if description is not None else 'No docs'}")
     return result
 
 def debug_placeholders():

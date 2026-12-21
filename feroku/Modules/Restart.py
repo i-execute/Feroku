@@ -196,7 +196,7 @@ class Restart(loader.Module):
         inline_id = self._decode_inline_id(reference.get("inline"))
         if inline_id is not None and getattr(self.inline, "bot", None) is not None:
             try:
-                if self.config["rich_mode"]:
+                if self.config["RICH_MODE"]:
                     try:
                         await self.inline.bot.edit_rich_message(
                             html=system_ui.render(text), inline_message_id=inline_id, reply_markup=[]
@@ -215,7 +215,7 @@ class Restart(loader.Module):
         if reference.get("chat") is None or reference.get("message_id") is None:
             return False
         try:
-            if self.config["rich_mode"]:
+            if self.config["RICH_MODE"]:
                 try:
                     await self._client.edit_rich_message(
                         int(reference["chat"]), int(reference["message_id"]), system_ui.render(text)
