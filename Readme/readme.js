@@ -287,7 +287,7 @@
     var t = T.PALETTES[theme];
     var uid = opts.uid || "h" + Math.random().toString(36).slice(2, 8);
     var H = 236;
-    var s = svgOpen(uid, H, "Feroku — modular Telegram userbot");
+    var s = svgOpen(uid, H, "Feroku modular Telegram userbot");
     s += '<clipPath id="' + uid + '-c"><rect x="0" y="0" width="' + W + '" height="' + H + '" rx="32"/></clipPath>';
     s += '<g clip-path="url(#' + uid + '-c)">';
     var heroStroke = theme === "light" ? ' stroke="' + t.outlineVariant + '" stroke-width="1.5"' : "";
@@ -351,52 +351,42 @@
         { alt: "Release", label: "Release", msg: "v3.0.0", color: "5862c4", labelColor: "3c4279" }
       ]},
       { type: "image", key: "logo", width: 96, center: true, alt: "Feroku logo" },
-      { type: "image", key: "hero", width: 840, center: true, alt: "Feroku — modular Telegram userbot" },
-      { type: "block", key: "intro", body: [
-        { type: "p", text: "Feroku is a modular Telegram userbot built on **Telethon**: terminal first-run setup, authorization through your own bot, an automatic systemd user daemon, a hot module loader, backups and session recovery — with rich logs and a full inline bot UI." }
+      { type: "image", key: "hero", width: 840, center: true, alt: "Feroku modular Telegram userbot" },
+      { type: "p", text: "Feroku is a modular Telegram userbot built on Telethon. Manage the service from your terminal and use Telegram commands to configure, install and reload modules." },
+      { type: "h2", text: "Install Feroku" },
+      { type: "p", text: "Run the [installation script](https://raw.githubusercontent.com/i-execute/Feroku/develop/Storage/install.sh) in an interactive Linux terminal as a regular user. You need Bash, curl, tar, Git and Python 3.10+ with `venv` and `curses`." },
+      { type: "code", lang: "bash", text: "curl -fsSL https://raw.githubusercontent.com/i-execute/Feroku/develop/Storage/install.sh | bash" },
+      { type: "p", text: "The installer downloads the `develop` branch to `~/.local/share/feroku`, creates a virtual environment and opens setup. It adds the `feroku` launcher to `~/.local/bin`." },
+      { type: "h2", text: "First launch" },
+      { type: "ol", items: [
+        "Create a bot with [@BotFather](https://t.me/BotFather) and enter its token in the terminal. **Feroku enables inline mode automatically.**",
+        "Enter your **API ID** and **API hash** from [my.telegram.org](https://my.telegram.org).",
+        "Send `/start` to your bot. Enter the Telegram ID it returns in the terminal.",
+        "Wait for the terminal to confirm that setup has moved to Telegram. You can then disconnect from SSH and finish authorization in the bot chat."
       ]},
-      { type: "block", key: "features", title: "Features", body: [
-        { type: "p", text: "Feroku lets you work with Telegram **any way you like** — everything is built from **modules**: write your own or download ready-made ones from [i-execute/Modules](https://github.com/i-execute/Modules)." },
-        { type: "ul", items: [
-          "Load, update and unload modules at runtime — no restart needed",
-          "Install from a Python file, a reply, a repository or a URL",
-          "Every module brings its own commands, settings and inline UI"
-        ]}
+      { type: "h2", text: "Manage the userbot" },
+      { type: "p", text: "Run `feroku` to check the service status, start, stop or restart Feroku, and manage local modules. If the command is missing from your PATH, run `~/.local/bin/feroku`." },
+      { type: "p", text: "Feroku uses the `feroku.service` systemd user unit when available. For a service started by systemd, follow its logs with `journalctl --user -u feroku.service -f`." },
+      { type: "h2", text: "Telegram commands" },
+      { type: "table", head: ["Command", "What it does"], rows: [
+        ["`.help` or `.help Name`", "List available modules or open a module card."],
+        ["`.cfg`", "Edit module settings and configure repositories under `Installer`."],
+        ["`.rich`", "Switch system modules between Rich messages and HTML with inline keyboards."],
+        ["`.dlm`", "Browse configured repositories. Install all follows `full.txt` in order and stops on failure."],
+        ["`.dlm Name` or `.dlm URL`", "Download and install one module."],
+        ["`.lm`", "Install a Python file by replying to it."],
+        ["`.reload Name`", "Reload the installed module from disk."],
+        ["`.ulm Name`", "Unload the module and choose whether to keep its data."],
+        ["`.backup`", "Create a backup and get a link to it."],
+        ["`.restart`", "Restart Feroku using local module files."]
       ]},
-      { type: "block", key: "requirements", title: "Requirements", body: [
-        { type: "ul", items: [
-          "Linux with systemd (user units) recommended",
-          "Python **3.10** or newer, Git",
-          "Telegram API ID and API hash from [my.telegram.org](https://my.telegram.org)",
-          "A bot created with [@BotFather](https://t.me/BotFather)"
-        ]},
-        { type: "p", text: "Feroku enables inline mode automatically. If Telegram declines, enable it manually in BotFather." }
-      ]},
-      { type: "block", key: "install", title: "Installation", body: [
-        { type: "p", text: "**Do not run Feroku as root** — the daemon install refuses euid 0 for security reasons, installs a user unit only and never calls `sudo`. Run everything below as a regular user:" }
-      ]},
-      { type: "code", lang: "bash", text:
-        "curl -fsSL https://raw.githubusercontent.com/i-execute/Feroku/develop/Storage/install.sh | bash" },
-      { type: "block", key: "setup", alt: "Setup", body: [
-        { type: "p", text: "Run `feroku` or `~/.local/bin/feroku` to manage the service and local modules. On first launch:" },
-        { type: "ol", items: [
-          "Enter the **bot token**.",
-          "Enter the Telegram **API ID**.",
-          "Enter the Telegram **API hash**.",
-          "Open the bot in Telegram and send `/start` to receive your Telegram ID.",
-          "Enter that Telegram ID in the terminal."
-        ]},
-        { type: "p", text: "After the Telegram ID is entered, no further SSH interaction is required: Feroku saves the setup state, creates `feroku.service`, releases the temporary process lock and continues authorization in Telegram — you can disconnect from SSH." }
-      ]},
-      { type: "raw", text: 'Open `.rich` to toggle Rich messages for all system modules, or set `rich_mode` individually. Run `.reload Name` to reload from disk. Use `.ulm Name` to choose whether to keep saved data.\n\nFor database maintenance, see the [cleanup notes](Readme/3.1.0-checklist.md).' },
-      { type: "block", key: "roadmap", title: "Roadmap — Feroku 3.1.0", body: [
+      { type: "p", text: "To browse [i-execute/Modules](https://github.com/i-execute/Modules), add `https://github.com/i-execute/Modules` to `Installer` → `modules_repo` in `.cfg`. Only install modules you trust." },
+      { type: "p", text: "**Before running `.restart f`, create a backup with `.backup`.** This command removes database entries for absent modules and obsolete settings before restarting. It does not create a recovery copy." },
+      { type: "p", text: "[Release checklist](Readme/3.1.0-checklist.md) · [Bundled modules](feroku/Modules) · [Tests](tests)" },
+      { type: "block", key: "roadmap", title: "Feroku 3.1.0 roadmap", body: [
         { type: "p", text: progressLine(cfg) }
       ]},
       { type: "image", key: "todo", width: 840, center: true, alt: "Feroku 3.1.0 TODO" },
-      { type: "block", key: "layout", title: "Repository layout", body: [
-        { type: "code", lang: "text", text:
-          "Feroku/\n├── feroku/            # core package\n│   ├── Modules/       # bundled modules (Help, Backup, Config, …)\n│   ├── inline/        # inline bot UI: forms, galleries, screens\n│   ├── utils/         # rich logs, messages, platform helpers\n│   ├── loader.py      # module lifecycle\n│   ├── main.py        # setup, daemon, authorization\n│   └── database.py    # persistent settings\n├── Storage/           # requirements, logo, helpers\n├── tests/             # compatibility tests\n└── .github/workflows/ # CI: lint, policy, secrets" }
-      ]},
       { type: "image", key: "wave", width: 840, center: true, alt: "" },
       { type: "raw", text: '<p align="center"><a href="https://github.com/i-execute/Feroku">github.com/i-execute/Feroku</a></p>' },
       { type: "raw", text: '<p align="center"><strong>CopyLeft 2026</strong></p>' }

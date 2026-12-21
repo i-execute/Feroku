@@ -12,57 +12,60 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Storage/feroku-hero-dark.svg">
-    <img src="Storage/feroku-hero-light.svg" alt="Feroku — modular Telegram userbot" width="840">
+    <img src="Storage/feroku-hero-light.svg" alt="Feroku modular Telegram userbot" width="840">
   </picture>
 </p>
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="Storage/block-intro-dark.svg">
-    <img src="Storage/block-intro-light.svg" alt="intro" width="840">
-  </picture>
-</p>
+Feroku is a modular Telegram userbot built on Telethon. Manage the service from your terminal and use Telegram commands to configure, install and reload modules.
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="Storage/block-features-dark.svg">
-    <img src="Storage/block-features-light.svg" alt="Features" width="840">
-  </picture>
-</p>
+## Install Feroku
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="Storage/block-requirements-dark.svg">
-    <img src="Storage/block-requirements-light.svg" alt="Requirements" width="840">
-  </picture>
-</p>
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="Storage/block-install-dark.svg">
-    <img src="Storage/block-install-light.svg" alt="Installation" width="840">
-  </picture>
-</p>
+Run the [installation script](https://raw.githubusercontent.com/i-execute/Feroku/develop/Storage/install.sh) in an interactive Linux terminal as a regular user. You need Bash, curl, tar, Git and Python 3.10+ with `venv` and `curses`.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/i-execute/Feroku/develop/Storage/install.sh | bash
 ```
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="Storage/block-setup-dark.svg">
-    <img src="Storage/block-setup-light.svg" alt="Setup" width="840">
-  </picture>
-</p>
+The installer downloads the `develop` branch to `~/.local/share/feroku`, creates a virtual environment and opens setup. It adds the `feroku` launcher to `~/.local/bin`.
 
-Open `.rich` to toggle Rich messages for all system modules, or set `rich_mode` individually. Run `.reload Name` to reload from disk. Use `.ulm Name` to choose whether to keep saved data.
+## First launch
 
-For database maintenance, see the [cleanup notes](Readme/3.1.0-checklist.md).
+1. Create a bot with [@BotFather](https://t.me/BotFather) and enter its token in the terminal. **Feroku enables inline mode automatically.**
+2. Enter your **API ID** and **API hash** from [my.telegram.org](https://my.telegram.org).
+3. Send `/start` to your bot. Enter the Telegram ID it returns in the terminal.
+4. Wait for the terminal to confirm that setup has moved to Telegram. You can then disconnect from SSH and finish authorization in the bot chat.
+
+## Manage the userbot
+
+Run `feroku` to check the service status, start, stop or restart Feroku, and manage local modules. If the command is missing from your PATH, run `~/.local/bin/feroku`.
+
+Feroku uses the `feroku.service` systemd user unit when available. For a service started by systemd, follow its logs with `journalctl --user -u feroku.service -f`.
+
+## Telegram commands
+
+| Command | What it does |
+|---|---|
+| `.help` or `.help Name` | List available modules or open a module card. |
+| `.cfg` | Edit module settings and configure repositories under `Installer`. |
+| `.rich` | Switch system modules between Rich messages and HTML with inline keyboards. |
+| `.dlm` | Browse configured repositories. Install all follows `full.txt` in order and stops on failure. |
+| `.dlm Name` or `.dlm URL` | Download and install one module. |
+| `.lm` | Install a Python file by replying to it. |
+| `.reload Name` | Reload the installed module from disk. |
+| `.ulm Name` | Unload the module and choose whether to keep its data. |
+| `.backup` | Create a backup and get a link to it. |
+| `.restart` | Restart Feroku using local module files. |
+
+To browse [i-execute/Modules](https://github.com/i-execute/Modules), add `https://github.com/i-execute/Modules` to `Installer` → `modules_repo` in `.cfg`. Only install modules you trust.
+
+**Before running `.restart f`, create a backup with `.backup`.** This command removes database entries for absent modules and obsolete settings before restarting. It does not create a recovery copy.
+
+[Release checklist](Readme/3.1.0-checklist.md) · [Bundled modules](feroku/Modules) · [Tests](tests)
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Storage/block-roadmap-dark.svg">
-    <img src="Storage/block-roadmap-light.svg" alt="Roadmap — Feroku 3.1.0" width="840">
+    <img src="Storage/block-roadmap-light.svg" alt="Feroku 3.1.0 roadmap" width="840">
   </picture>
 </p>
 
@@ -70,13 +73,6 @@ For database maintenance, see the [cleanup notes](Readme/3.1.0-checklist.md).
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Storage/todo-dark.svg">
     <img src="Storage/todo-light.svg" alt="Feroku 3.1.0 TODO" width="840">
-  </picture>
-</p>
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="Storage/block-layout-dark.svg">
-    <img src="Storage/block-layout-light.svg" alt="Repository layout" width="840">
   </picture>
 </p>
 
