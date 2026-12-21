@@ -192,6 +192,7 @@ class SystemCommands(unittest.IsolatedAsyncioTestCase):
         source = (
             'from .. import loader\n'
             '__version__ = (1, 1, 2)\n'
+            '# meta banner: https://example.org/banner.png\n'
             'class ProgressDemo(loader.Module):\n'
             '    """Convert <gift> to sticker"""\n'
             '    strings = {"name": "ProgressDemo"}\n'
@@ -208,7 +209,10 @@ class SystemCommands(unittest.IsolatedAsyncioTestCase):
             self.assertIn("ProgressDemo", card)
             self.assertIn("v1.1.2", card)
             self.assertIn("<blockquote>Convert &lt;gift&gt; to sticker</blockquote>", card)
-            self.assertIn("<code>.gts</code>", card)
+            self.assertIn('type="copy_text" text="ProgressDemo"', card)
+            self.assertIn('type="copy_text" text=".gts"', card)
+            self.assertNotIn("<img", card)
+            self.assertNotIn("<tg-button-row", card)
 
         with (
             patch.object(installer, "_download_text", side_effect=["ProgressDemo", source]),

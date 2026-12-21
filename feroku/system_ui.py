@@ -51,7 +51,7 @@ def _premium_html(text):
     return isinstance(text, str) and TG_EMOJI_RE.search(text) is not None
 
 
-async def edit(module, call, text=None, reply_markup=None, **kwargs):
+async def edit(module, call, text=None, reply_markup=None, *, copy_buttons=False, **kwargs):
     if (
         module.config["rich_mode"]
         and isinstance(call, InlineMessage)
@@ -60,7 +60,7 @@ async def edit(module, call, text=None, reply_markup=None, **kwargs):
     ):
         try:
             return await call.edit(
-                rich_html=render(text),
+                rich_html=copy_codes(render(text)) if copy_buttons else render(text),
                 rich_controls=bool(reply_markup),
                 reply_markup=reply_markup,
                 **kwargs,

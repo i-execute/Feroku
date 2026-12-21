@@ -519,9 +519,9 @@ class Installer(loader.Module):
         version = getattr(instance, "__version__", None)
         if isinstance(version, (tuple, list)):
             version = ".".join(map(str, version))
-        title = f"<b>{name}</b>"
+        title = f"<code>{name}</code>"
         if version:
-            title += f"  <code>v{utils.escape_html(str(version))}</code>"
+            title += f"  <i>v{utils.escape_html(str(version))}</i>"
 
         lines = [self.strings["dlmall_installing"].format(index, total), title]
         description = instance.strings.get("_cls_doc") or instance.__doc__
@@ -534,9 +534,7 @@ class Installer(loader.Module):
         commands = sorted(instance.commands)
         if commands:
             prefix = self.get_prefix()
-            labels = [f"<code>{utils.escape_html(prefix + cmd)}</code>" for cmd in commands[:5]]
-            if len(commands) > 5:
-                labels.append(f"+{len(commands) - 5}")
+            labels = [f"<code>{utils.escape_html(prefix + cmd)}</code>" for cmd in commands]
             lines.append(f"<b>{self.strings['rich_commands']}</b>  " + "  ".join(labels))
         if developer:
             lines.append(self.strings["developer"].format(system_ui.developer_text(developer)))
@@ -947,7 +945,7 @@ class Installer(loader.Module):
                     try:
                         await system_ui.edit(
                             self, message, self._install_progress(instance, *_progress, developer),
-                            reply_markup=[],
+                            reply_markup=[], copy_buttons=True,
                         )
                     except Exception:
                         logger.warning("Could not display installation progress for %s", uid, exc_info=True)

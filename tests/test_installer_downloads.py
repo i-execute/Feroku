@@ -134,7 +134,7 @@ class InstallerDownloads(unittest.IsolatedAsyncioTestCase):
         download.assert_awaited_once()
         self.assertIn("Stopped at Zed", edit.await_args.args[2])
 
-    async def test_short_description_and_command_limit(self):
+    async def test_progress_copies_every_command_with_current_prefix(self):
         installer = Installer()
         installer.get_prefix = lambda: "!"
         module = SimpleNamespace(
@@ -144,9 +144,20 @@ class InstallerDownloads(unittest.IsolatedAsyncioTestCase):
         text = installer._install_progress(module, 16, 65, "@example")
         self.assertIn("Installing 16/65", text)
         self.assertIn("<blockquote>Save &lt;text&gt; &amp; links</blockquote>", text)
-        self.assertIn("!test4", text)
-        self.assertNotIn("!test5", text)
-        self.assertIn("+2", text)
+        from feroku.inline.types import InlineMessage
+
+        call = Mock(spec=InlineMessage)
+        call.edit = AsyncMock()
+        await system_ui.edit(installer, call, text, copy_buttons=True)
+        card = call.edit.await_args.kwargs["rich_html"]
+        self.assertEqual(card.count('type="copy_text"'), 8)
+        for index in range(7):
+            self.assertIn(f'text="!test{index}"', card)
+        installer.config["rich_mode"] = False
+        await system_ui.edit(installer, call, text, copy_buttons=True)
+        plain = call.edit.await_args.args[0]
+        self.assertNotIn("<tg-button", plain)
+        self.assertIn("<code>!test6</code>", plain)
         self.assertIn("@example", text)
 
     async def test_slow_download_updates_same_form(self):
