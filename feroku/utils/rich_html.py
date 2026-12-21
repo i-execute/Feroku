@@ -126,7 +126,7 @@ class HTMLToTelegramParser(HTMLParser):
             url = self._open_tags_meta[0]
             if url:
                 text = url
-        for tag, entity in self._building_entities.items():
+        for entity in self._building_entities.values():
             entity.length += len(text)
         self.text += text
 

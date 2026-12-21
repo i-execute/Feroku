@@ -197,17 +197,6 @@ class CrossForkMod(Module):
         )
         self.assertNotIn("ferokutl", source)
 
-    def test_inline_input_results_remain_private_and_uncached(self):
-        source = Path("feroku/inline/form.py").read_text(encoding="utf-8")
-        marker = 'title=button["input"] + " " + symbol'
-        start = source.index(marker)
-        end = source.index("return", start)
-        result_block = source[start:end]
-        self.assertIn('"🔐" if button.get("marker") == "🔐" else "📝"', result_block)
-        self.assertIn("cache_time=0", result_block)
-        self.assertIn("is_personal=True", result_block)
-
-
 class SecurityCompatibilityTests(unittest.IsolatedAsyncioTestCase):
     async def test_mask_helpers_use_stable_bound_method_key(self):
         class Demo:

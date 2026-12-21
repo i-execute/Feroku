@@ -1224,7 +1224,7 @@ class Installer(loader.Module):
                         + [
                             [
                                 {
-                                    "text": self.strings["cancel"].replace("", ""),
+                                    "text": self.strings["cancel"],
                                     "action": "close", "style": "primary",
                                 }
                             ]

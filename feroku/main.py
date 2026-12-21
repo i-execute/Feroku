@@ -38,7 +38,7 @@ from telethon.sessions import SQLiteSession
 from telethon.tl.functions.messages import EditMessageRequest
 from telethon.tl.types import InputMediaWebPage
 
-from . import database, loader, utils, version
+from . import database, loader, utils
 from .assets import FEROKU_IMAGE_URL
 from ._compat import (
     install_client_compat,
@@ -697,19 +697,28 @@ class Feroku:
         try:
             import git
 
-            with git.Repo() as repo:
-                build = repo.head.commit.hexsha
-                diff = repo.git.log([f"HEAD..origin/{version.branch}", "--oneline"])
-            upd = "Update required" if diff else "Up-to-date"
-            pref = client.feroku_db.get("feroku.main", "command_prefix", None)
+            release = version_number = ".".join(map(str, __version__))
+            details = ""
+            try:
+                with git.Repo(BASE_PATH) as repo:
+                    build = repo.head.commit.hexsha
+                    details = (
+                        '<b>GitHub commit SHA: <a href="https://github.com/i-execute/'
+                        f'Feroku/commit/{build}">{build[:7]}</a></b>\n'
+                    )
+                    release += f" #{build[:7]}"
+                    upstream = None if repo.head.is_detached else repo.active_branch.tracking_branch()
+                    if upstream:
+                        behind = any(repo.iter_commits(f"HEAD..{upstream.name}", max_count=1))
+                        status = "Update required" if behind else "Up-to-date"
+                        details += f"<b>Update status: {status}</b>\n"
+                        release += f" ({status})"
+            except (git.GitError, ValueError):
+                logging.debug("Git metadata unavailable")
 
+            pref = client.feroku_db.get("feroku.main", "command_prefix", None)
             if not self.omit_log:
-                logging.info(
-                    "Feroku %s #%s (%s)",
-                    ".".join(map(str, __version__)),
-                    build[:7],
-                    upd,
-                )
+                logging.info("Feroku %s", release)
                 self.omit_log = True
 
             try:
@@ -718,25 +727,11 @@ class Feroku:
                 log_chat_id = handler.mod.logchat
 
                 bot = client.feroku_inline.bot.client
+                name = utils.get_platform_emoji() if client.feroku_me.premium else "Feroku"
                 text = (
-                    "<blockquote>"
-                    "{} <b>{} started!</b>\n"
-                    "<b>GitHub commit SHA: <a"
-                    ' href="https://github.com/i-execute/Feroku/commit/{}">{}</a></b>\n'
-                    "<b>Update status: {}</b>\n"
-                    "<b>Prefix:</b> <code>{}</code>"
+                    f"<blockquote>{name} <b>{version_number} started!</b>\n"
+                    f"{details}<b>Prefix:</b> <code>{utils.escape_html(pref if pref is not None else '.')}</code>"
                     "</blockquote>"
-                ).format(
-                    (
-                        utils.get_platform_emoji()
-                        if client.feroku_me.premium is True
-                        else " Feroku"
-                    ),
-                    ".".join(list(map(str, list(__version__)))),
-                    build,
-                    build[:7],
-                    upd,
-                    "." if pref is None else pref,
                 )
                 msg_text, entities = await bot._parse_message_text(text, "html")
                 if handler.mod.config["rich_logs"]:

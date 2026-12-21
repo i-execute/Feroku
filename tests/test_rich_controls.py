@@ -58,6 +58,28 @@ class RichControls(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(request.id, self.inline_id)
         return request.rich_message.html
 
+    async def test_private_input_results(self):
+        button = {"input": "Value", "_switch_query": "key"}
+        self.manager._units["test"] = {"buttons": [[button]]}
+        query = SimpleNamespace(
+            query="key 1", from_user=SimpleNamespace(id=2),
+            builder=SimpleNamespace(article=AsyncMock()), answer=AsyncMock(),
+        )
+        await self.manager._form_inline_handler(query)
+        query.answer.assert_not_awaited()
+        query.from_user.id = 1
+        for marker in (0x1F4DD, 0x1F510):
+            if marker == 0x1F510:
+                button["marker"] = chr(marker)
+            query.answer.reset_mock()
+            await self.manager._form_inline_handler(query)
+            query.answer.assert_awaited_once_with(
+                [query.builder.article.return_value], cache_time=0, is_personal=True
+            )
+            article = query.builder.article.await_args.kwargs
+            self.assertEqual(article["title"], "Value A")
+            self.assertEqual(article["text"], chr(marker))
+
     async def test_open_click_input_and_switch_modes(self):
         clicked = AsyncMock()
         entered = AsyncMock()

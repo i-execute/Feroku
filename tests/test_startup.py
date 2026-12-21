@@ -7,6 +7,30 @@ from feroku.database import Database
 
 
 class StartupTests(unittest.IsolatedAsyncioTestCase):
+    async def test_archive_startup_badge_without_git(self):
+        from tempfile import TemporaryDirectory
+        from feroku import main
+
+        client = MagicMock()
+        client.feroku_me.premium = False
+        client.feroku_db.get.return_value = "<"
+        parse = AsyncMock(return_value=("started", []))
+        client.feroku_inline.bot.client._parse_message_text = parse
+        handler = MagicMock()
+        handler.mod.config = {"rich_logs": True}
+        handler.get_logs_topic_id = AsyncMock(return_value=42)
+        handler._send_log = AsyncMock()
+        with TemporaryDirectory() as root, patch.object(main, "BASE_PATH", root), patch.object(
+            main.logging, "getLogger", return_value=SimpleNamespace(handlers=[handler])
+        ):
+            await main.Feroku._badge(SimpleNamespace(omit_log=True), client)
+        handler._send_log.assert_awaited_once_with("started", 42)
+        html = parse.await_args.args[0]
+        self.assertIn("started!", html)
+        self.assertIn("&lt;", html)
+        self.assertNotIn("commit/", html)
+        self.assertNotIn("Update status", html)
+
     def test_handler_refresh_waits_for_client_ready(self):
         registry = loader.Modules.__new__(loader.Modules)
         module = SimpleNamespace(

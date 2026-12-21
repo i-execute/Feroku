@@ -496,8 +496,6 @@ class Form(InlineUnit):
                     + self._client.dispatcher.security._owner
                     + unit.get("always_allow", [])
                 ):
-
-
                     input_text = inline_query.query[len(query) + 1:]
                     symbol = _input_title_symbol(
                         len(input_text),
