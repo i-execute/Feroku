@@ -1,0 +1,89 @@
+import unittest
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock, patch
+
+import requests
+
+from feroku import system_ui
+from feroku.Modules.Installer import Installer
+
+
+REPO = "https://raw.githubusercontent.com/example/modules/main"
+
+
+def response(text, status=200):
+    result = requests.Response()
+    result.status_code = status
+    result._content = text.encode()
+    result.encoding = "utf-8"
+    return result
+
+
+class InstallerDownloads(unittest.IsolatedAsyncioTestCase):
+    async def test_direct_install_resolves_each_time_and_retains_origin(self):
+        installer = Installer()
+        installer.load_module = AsyncMock(return_value=True)
+        message = SimpleNamespace(message=".dlm https://github.com/example/modules/blob/main/Demo.py")
+        with (
+            patch.object(system_ui, "answer", return_value=message),
+            patch.object(requests, "get", side_effect=[
+                response("a" * 40), response("first"),
+                response("b" * 40), response("second"),
+            ]) as get,
+        ):
+            await installer.dlm(message)
+            await installer.dlm(message)
+        for index, (sha, source) in enumerate((("a", "first"), ("b", "second"))):
+            self.assertEqual(
+                get.call_args_list[index * 2 + 1].args[0],
+                f"https://raw.githubusercontent.com/example/modules/{sha * 40}/Demo.py",
+            )
+            call = installer.load_module.await_args_list[index]
+            self.assertEqual(call.args[0], source)
+            self.assertEqual(call.kwargs["origin"], REPO + "/Demo.py")
+
+    async def test_manifest_is_fresh_and_uses_one_revision(self):
+        installer = Installer()
+        with patch.object(requests, "get", side_effect=[
+            response("a" * 40), response("A\nA.py\nB.py"),
+            response("b" * 40), response("C.py"),
+        ]) as get:
+            first = await installer._get_repo_modules(REPO)
+            second = await installer._get_repo_modules(REPO)
+        self.assertEqual([m["name"] for m in first], ["A", "B"])
+        self.assertEqual([m["name"] for m in second], ["C"])
+        for index, entries in enumerate((first, second)):
+            manifest = get.call_args_list[2 * index + 1].args[0]
+            for entry in entries:
+                self.assertEqual(entry["download_url"], manifest.replace("full.txt", entry["name"] + ".py"))
+
+    async def test_batch_continues_after_timeout(self):
+        installer = Installer()
+        installer.load_module = AsyncMock(return_value=True)
+        counts = {}
+
+        def get(url, **kwargs):
+            name = url.rsplit("/", 1)[-1]
+            counts[name] = counts.get(name, 0) + 1
+            if name == "B.py" or counts[name] == 1 and name in ("full.txt", "A.py"):
+                raise requests.Timeout()
+            return response("A\nB\nC\nD\nE" if name == "full.txt" else name)
+
+        with (
+            patch.object(requests, "get", side_effect=get),
+            patch("asyncio.sleep", new_callable=AsyncMock),
+            patch.object(system_ui, "edit") as edit,
+            self.assertLogs(level="WARNING"),
+        ):
+            await installer._inline__install_all(Mock(), "https://example.org/modules")
+        self.assertEqual(counts, {"full.txt": 2, "A.py": 2, "B.py": 3, "C.py": 1, "D.py": 1, "E.py": 1})
+        loaded = [call.args[0] for call in installer.load_module.await_args_list]
+        self.assertEqual(loaded, ["A.py", "C.py", "D.py", "E.py"])
+        self.assertIn("4 of 5", edit.await_args.args[2])
+        self.assertIn("B", edit.await_args.args[2])
+
+    async def test_missing_file_is_not_retried(self):
+        with patch.object(requests, "get", return_value=response("missing", 404)) as get:
+            with self.assertRaises(requests.HTTPError):
+                await Installer()._download_text(REPO + "/missing.py")
+            get.assert_called_once()

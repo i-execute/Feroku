@@ -103,7 +103,6 @@ class Installer(loader.Module):
 
     def __init__(self):
         self.fully_loaded = False
-        self._repo_modules_cache = {}
 
         self.config = loader.ModuleConfig(
             loader.ConfigValue(
@@ -223,43 +222,80 @@ class Installer(loader.Module):
             return None
         return {"name": name, "url": url}
 
-    async def _download_text(self, url: str) -> str:
-        response = await utils.run_sync(
-            requests.get,
-            url,
-            timeout=30,
-            allow_redirects=True,
-            headers={"Cache-Control": "no-cache", "Pragma": "no-cache"},
+    async def _resolve_raw(self, url: str) -> str:
+        parsed = urlparse(url)
+        if parsed.hostname != "raw.githubusercontent.com":
+            return url
+        match = re.fullmatch(
+            r"/([\w.-]+)/([\w.-]+)/(?:refs/(?:heads|tags)/)?([\w.-]+)/(.+)",
+            parsed.path,
         )
-        response.raise_for_status()
-        if not isinstance(response.text, str):
-            raise ValueError("Response is not text")
-        return response.text
+        if not match:
+            return url
+        owner, repo, ref, path = match.groups()
+        if re.fullmatch(r"[a-fA-F0-9]{40}", ref):
+            return url
+        try:
+            response = await utils.run_sync(
+                requests.get,
+                f"https://api.github.com/repos/{owner}/{repo}/commits/{ref}",
+                headers={"Accept": "application/vnd.github.sha", "Cache-Control": "no-cache"},
+                params={"_feroku": uuid.uuid4().hex},
+                timeout=(4, 8),
+            )
+            response.raise_for_status()
+            sha = response.text.strip()
+            if re.fullmatch(r"[a-fA-F0-9]{40}", sha):
+                return parsed._replace(path=f"/{owner}/{repo}/{sha}/{path}").geturl()
+        except requests.RequestException as error:
+            logger.warning("Cannot resolve %s/%s at %s: %s", owner, repo, ref, error)
+        return url
 
-    async def _get_repo_modules(
-        self,
-        repo: str,
-        force: bool = False,
-    ) -> list[dict[str, str]]:
-        cache = getattr(self, "_repo_modules_cache", None)
-        if not isinstance(cache, dict):
-            cache = {}
-            self._repo_modules_cache = cache
-        if repo in cache and not force:
-            return cache[repo]
+    async def _download_text(self, url: str) -> str:
+        raw = urlparse(url).hostname == "raw.githubusercontent.com"
+        for attempt in range(3):
+            try:
+                response = await utils.run_sync(
+                    requests.get,
+                    url,
+                    params={"_feroku": uuid.uuid4().hex} if raw and not re.search(r"/[0-9a-f]{40}/", url) else None,
+                    timeout=(10, 30),
+                    allow_redirects=True,
+                    headers={"Cache-Control": "no-cache, no-store", "Pragma": "no-cache"},
+                )
+                response.raise_for_status()
+                return response.content.decode("utf-8-sig")
+            except requests.HTTPError as error:
+                if error.response is None or error.response.status_code not in (408, 500, 502, 503, 504):
+                    raise
+                if attempt == 2:
+                    raise
+            except (requests.Timeout, requests.ConnectionError, requests.exceptions.ChunkedEncodingError):
+                if attempt == 2:
+                    raise
+            await asyncio.sleep(2 ** attempt)
 
-        source = await self._download_text(f"{repo.rstrip('/')}/full.txt")
+    async def _get_repo_modules(self, repo: str) -> list[dict[str, str]]:
+        base = repo.rstrip("/") + "/"
+        manifest = await self._resolve_raw(base + "full.txt")
+        snapshot = manifest.removesuffix("full.txt")
+        source = await self._download_text(manifest)
         modules = []
         seen = set()
         for line in source.splitlines():
             entry = self._module_entry(repo, line)
             if not entry or entry["name"].lower() in seen:
                 continue
+            if entry["url"].startswith(base):
+                entry["download_url"] = snapshot + entry["url"][len(base):]
             seen.add(entry["name"].lower())
             modules.append(entry)
         modules.sort(key=lambda item: item["name"].lower())
-        cache[repo] = modules
         return modules
+
+    async def _download_module(self, entry):
+        url = entry.get("download_url") or await self._resolve_raw(entry["url"])
+        return await self._download_text(url)
 
     @staticmethod
     def _page(value: int, total: int, size: int) -> tuple[int, int]:
@@ -274,7 +310,7 @@ class Installer(loader.Module):
                 {
                     "text": self._repo_label(repo),
                     "callback": self._inline__open_repository,
-                    "args": (repo, 0, False),
+                    "args": (repo, 0),
                 }
             ]
             for repo in repositories[page * 3 : (page + 1) * 3]
@@ -347,7 +383,7 @@ class Installer(loader.Module):
                     {
                         "text": "←",
                         "callback": self._inline__open_repository,
-                        "args": (repo, page - 1, False),
+                        "args": (repo, page - 1),
                         "style": "primary",
                     }
                 )
@@ -355,7 +391,7 @@ class Installer(loader.Module):
                 {
                     "text": f"{page + 1}/{pages}",
                     "callback": self._inline__open_repository,
-                    "args": (repo, page, False),
+                    "args": (repo, page),
                 }
             )
             if page < pages - 1:
@@ -363,7 +399,7 @@ class Installer(loader.Module):
                     {
                         "text": "→",
                         "callback": self._inline__open_repository,
-                        "args": (repo, page + 1, False),
+                        "args": (repo, page + 1),
                         "style": "primary",
                     }
                 )
@@ -380,7 +416,7 @@ class Installer(loader.Module):
                     {
                         "text": self.strings["refresh_modules"],
                         "callback": self._inline__open_repository,
-                        "args": (repo, page, True),
+                        "args": (repo, page),
                     },
                 ],
                 [
@@ -409,10 +445,9 @@ class Installer(loader.Module):
         call: InlineCall,
         repo: str,
         page: int = 0,
-        force: bool = False,
     ):
         try:
-            modules = await self._get_repo_modules(repo, force=force)
+            modules = await self._get_repo_modules(repo)
         except Exception as error:
             logger.warning("Failed to fetch full.txt from %s: %s", repo, error)
             await system_ui.edit(self, call,
@@ -456,7 +491,7 @@ class Installer(loader.Module):
                     {
                         "text": self.strings["back"],
                         "callback": self._inline__open_repository,
-                        "args": (repo, page, False),
+                        "args": (repo, page),
                         "style": "primary",
                     },
                 ]
@@ -471,7 +506,7 @@ class Installer(loader.Module):
     ):
         await system_ui.edit(self, call, self.strings["installing"].format(utils.escape_html(name)))
         try:
-            source = await self._download_text(url)
+            source = await self._download_text(await self._resolve_raw(url))
         except Exception as error:
             logger.warning("Failed to download module from %s: %s", url, error)
             await system_ui.edit(self, call, self.strings["no_module"])
@@ -479,40 +514,39 @@ class Installer(loader.Module):
         await self.load_module(source, call, origin=url, save_fs=True)
 
     async def _inline__install_all(self, call: InlineCall, repo: str):
+        label = utils.escape_html(self._repo_label(repo))
+        await system_ui.edit(self, call, self.strings["dlmall_start"].format(label), reply_markup=[])
         try:
-            modules = await self._get_repo_modules(repo, force=True)
+            modules = await self._get_repo_modules(repo)
         except Exception as error:
             logger.warning("Failed to fetch full.txt from %s: %s", repo, error)
-            await system_ui.edit(self, call, self.strings["no_module"])
+            await system_ui.edit(self, call, self.strings["repository_failed"].format(label))
             return
 
-        await system_ui.edit(self, call, self.strings["dlmall_start"].format(self._repo_label(repo)))
         failed = []
-        for module in modules:
-            try:
-                source = await self._download_text(module["url"])
-                if not await self.load_module(
-                    source,
-                    call,
-                    origin=module["url"],
-                    save_fs=True,
-                ):
-                    logger.error(
-                        "dlmall: load_module returned False for %s (%s)",
-                        module["name"],
-                        module["url"],
-                    )
+        for batch in utils.chunks(modules, 4):
+            sources = await asyncio.gather(
+                *(self._download_module(item) for item in batch),
+                return_exceptions=True,
+            )
+            for module, source in zip(batch, sources):
+                if isinstance(source, asyncio.CancelledError):
+                    raise source
+                if isinstance(source, Exception):
+                    logger.warning("Download failed for %s: %s", module["name"], source)
                     failed.append(module["name"])
-            except Exception:
-                logger.exception(
-                    "dlmall: failed %s (%s)",
-                    module["name"],
-                    module["url"],
-                )
-                failed.append(module["name"])
+                    continue
+                try:
+                    if not await self.load_module(
+                        source, call, origin=module["url"], save_fs=True, _show_card=False,
+                    ):
+                        failed.append(module["name"])
+                except Exception:
+                    logger.exception("Installation failed for %s", module["name"])
+                    failed.append(module["name"])
 
         installed = len(modules) - len(failed)
-        if installed == 0:
+        if not modules:
             text = self.strings["no_module"]
         elif failed:
             text = self.strings["dlmall_failed"].format(
@@ -564,7 +598,7 @@ class Installer(loader.Module):
                 self.strings["installing"].format(utils.escape_html(url)),
             )
             try:
-                source = await self._download_text(url)
+                source = await self._download_text(await self._resolve_raw(url))
             except Exception as error:
                 logger.warning("Failed to download module from %s: %s", url, error)
                 await system_ui.answer(self, message, self.strings["no_module"])
@@ -592,7 +626,7 @@ class Installer(loader.Module):
                 ),
             )
             try:
-                source = await self._download_text(module["url"])
+                source = await self._download_module(module)
             except Exception as error:
                 logger.warning(
                     "Failed to download module from %s: %s",
@@ -676,6 +710,7 @@ class Installer(loader.Module):
         _raise_install_errors: bool = False,
         _requirements_attempted: bool = False,
         _clear_unloaded: bool = True,
+        _show_card: bool = True,
     ) -> bool:
         module_label = name or origin
 
@@ -839,6 +874,7 @@ class Installer(loader.Module):
                     _raise_install_errors=_raise_install_errors,
                     _requirements_attempted=True,
                     _clear_unloaded=_clear_unloaded,
+                    _show_card=_show_card,
                 )
             except CoreOverwriteError as e:
                 logger.error(
@@ -999,7 +1035,7 @@ class Installer(loader.Module):
         except (KeyError, AttributeError):
             modname = getattr(instance, "name", instance.__class__.__name__)
 
-        if message is None:
+        if message is None or not _show_card:
             return True
 
         modhelp = []
