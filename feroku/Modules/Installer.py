@@ -86,7 +86,8 @@ class Installer(loader.Module):
         "nuking": "<b>Removing userbot...</b>",
         "dlmall_no_repo": "<b>Add at least one modules repository:</b> <code>.cfg Installer modules_repo &lt;url&gt;</code>",
         "dlmall_start": "<b>Installing all modules from</b> <code>{}</code>",
-        "dlmall_progress": "<b>Installing {}/{}</b>\n<blockquote>{}</blockquote>",
+        "dlmall_progress": "<b>Downloading {}/{}</b>\n<blockquote>{}</blockquote>",
+        "dlmall_installing": "<b>Installing {}/{}</b>",
         "dlmall_failed": "<b>Installed {} of {} modules.</b>\n<blockquote>Stopped at {}.</blockquote>",
         "dlmall_done": "<b>Installed {} modules.</b>",
         "repositories": "<b>Select a modules repository</b>\n<blockquote>Repositories: {}</blockquote>",
@@ -513,6 +514,50 @@ class Installer(loader.Module):
             return
         await self.load_module(source, call, origin=url, save_fs=True)
 
+    def _install_progress(self, instance, index, total, developer):
+        name = utils.escape_html(instance.strings.get("name") or type(instance).__name__)
+        version = getattr(instance, "__version__", None)
+        if isinstance(version, (tuple, list)):
+            version = ".".join(map(str, version))
+        title = f"<b>{name}</b>"
+        if version:
+            title += f"  <code>v{utils.escape_html(str(version))}</code>"
+
+        lines = [self.strings["dlmall_installing"].format(index, total), title]
+        description = instance.strings.get("_cls_doc") or instance.__doc__
+        if description:
+            text = " ".join(str(description).split())
+            if len(text) > 320:
+                text = text[:319].rstrip() + "…"
+            lines.append(f"<blockquote>{utils.escape_html(text)}</blockquote>")
+
+        commands = sorted(instance.commands)
+        if commands:
+            prefix = self.get_prefix()
+            labels = [f"<code>{utils.escape_html(prefix + cmd)}</code>" for cmd in commands[:5]]
+            if len(commands) > 5:
+                labels.append(f"+{len(commands) - 5}")
+            lines.append(f"<b>{self.strings['rich_commands']}</b>  " + "  ".join(labels))
+        if developer:
+            lines.append(self.strings["developer"].format(system_ui.developer_text(developer)))
+        return "\n".join(lines)
+
+    async def _download_for_install(self, call, module, index, total):
+        task = asyncio.create_task(self._download_module(module))
+        try:
+            done, _ = await asyncio.wait([task], timeout=1)
+            if not done:
+                await system_ui.edit(
+                    self, call,
+                    self.strings["dlmall_progress"].format(index, total, utils.escape_html(module["name"])),
+                    reply_markup=[],
+                )
+            return await task
+        finally:
+            if not task.done():
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+
     async def _inline__install_all(self, call: InlineCall, repo: str):
         label = utils.escape_html(self._repo_label(repo))
         await system_ui.edit(self, call, self.strings["dlmall_start"].format(label), reply_markup=[])
@@ -526,14 +571,10 @@ class Installer(loader.Module):
         total = len(modules)
         for index, module in enumerate(modules, 1):
             name = utils.escape_html(module["name"])
-            await system_ui.edit(
-                self, call, self.strings["dlmall_progress"].format(index, total, name),
-                reply_markup=[],
-            )
             try:
-                source = await self._download_module(module)
+                source = await self._download_for_install(call, module, index, total)
                 installed = await self.load_module(
-                    source, call, origin=module["url"], save_fs=True, _show_card=False,
+                    source, call, origin=module["url"], save_fs=True, _progress=(index, total),
                 )
             except Exception:
                 logger.exception("Installation failed for %s", module["name"])
@@ -697,7 +738,7 @@ class Installer(loader.Module):
         _raise_install_errors: bool = False,
         _requirements_attempted: bool = False,
         _clear_unloaded: bool = True,
-        _show_card: bool = True,
+        _progress: tuple[int, int] | None = None,
     ) -> bool:
         module_label = name or origin
 
@@ -861,7 +902,7 @@ class Installer(loader.Module):
                     _raise_install_errors=_raise_install_errors,
                     _requirements_attempted=True,
                     _clear_unloaded=_clear_unloaded,
-                    _show_card=_show_card,
+                    _progress=_progress,
                 )
             except CoreOverwriteError as e:
                 logger.error(
@@ -902,6 +943,14 @@ class Installer(loader.Module):
         try:
             try:
                 self.allmodules.send_config_one(instance)
+                if _progress is not None and message is not None:
+                    try:
+                        await system_ui.edit(
+                            self, message, self._install_progress(instance, *_progress, developer),
+                            reply_markup=[],
+                        )
+                    except Exception:
+                        logger.warning("Could not display installation progress for %s", uid, exc_info=True)
 
                 await self.allmodules.send_ready_one(
                     instance,
@@ -1022,7 +1071,7 @@ class Installer(loader.Module):
         except (KeyError, AttributeError):
             modname = getattr(instance, "name", instance.__class__.__name__)
 
-        if message is None or not _show_card:
+        if message is None or _progress is not None:
             return True
 
         modhelp = []

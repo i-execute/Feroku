@@ -185,6 +185,41 @@ class SystemCommands(unittest.IsolatedAsyncioTestCase):
                                             **button.get("kwargs", {}),
                                         )
 
+    async def test_install_all_describes_module_before_ready(self):
+        installer = self.registry.commands["dlm"].__self__
+        self.client.dispatcher.raw_handlers = []
+        self.client.dispatcher.bot_update_handlers = []
+        source = (
+            'from .. import loader\n'
+            '__version__ = (1, 1, 2)\n'
+            'class ProgressDemo(loader.Module):\n'
+            '    """Convert <gift> to sticker"""\n'
+            '    strings = {"name": "ProgressDemo"}\n'
+            '    @loader.command()\n'
+            '    async def gts(self, message):\n'
+            '        return 1\n'
+        )
+        call = Mock(spec=InlineMessage)
+        call.edit = AsyncMock()
+
+        async def ready(instance, **kwargs):
+            card = call.edit.await_args.kwargs["rich_html"]
+            self.assertIn("Installing 1/1", card)
+            self.assertIn("ProgressDemo", card)
+            self.assertIn("v1.1.2", card)
+            self.assertIn("<blockquote>Convert &lt;gift&gt; to sticker</blockquote>", card)
+            self.assertIn("<code>.gts</code>", card)
+
+        with (
+            patch.object(installer, "_download_text", side_effect=["ProgressDemo", source]),
+            patch.object(self.registry, "send_ready_one", side_effect=ready) as check,
+            patch.object(loader, "save_module_source"),
+            patch.object(loader, "set_module_origin"),
+        ):
+            await installer._inline__install_all(call, "https://example.org/modules")
+        check.assert_awaited_once()
+        self.assertIn("Installed 1", call.edit.await_args.kwargs["rich_html"])
+
     async def test_module_cards(self):
         import tempfile
         from pathlib import Path

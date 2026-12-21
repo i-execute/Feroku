@@ -103,7 +103,7 @@ class InstallerDownloads(unittest.IsolatedAsyncioTestCase):
 
         async def install(source, target, **kwargs):
             self.assertIs(target, call)
-            events.append("install " + source)
+            events.append(("install " + source, kwargs["_progress"]))
             return True
 
         with (
@@ -116,9 +116,8 @@ class InstallerDownloads(unittest.IsolatedAsyncioTestCase):
         expected = []
         for index, name in enumerate(("Zed", "Alpha", "Middle"), 1):
             expected.extend([
-                installer.strings["dlmall_progress"].format(index, 3, name),
                 "download " + name,
-                "install " + name,
+                ("install " + name, (index, 3)),
             ])
         self.assertEqual(events[1:-1], expected)
         self.assertEqual(events[-1], installer.strings["dlmall_done"].format(3))
@@ -134,3 +133,32 @@ class InstallerDownloads(unittest.IsolatedAsyncioTestCase):
             await installer._inline__install_all(Mock(), "https://example.org/modules")
         download.assert_awaited_once()
         self.assertIn("Stopped at Zed", edit.await_args.args[2])
+
+    async def test_short_description_and_command_limit(self):
+        installer = Installer()
+        installer.get_prefix = lambda: "!"
+        module = SimpleNamespace(
+            strings={"name": "Demo", "_cls_doc": "Save <text> & links"},
+            commands={f"test{i}": None for i in range(7)},
+        )
+        text = installer._install_progress(module, 16, 65, "@example")
+        self.assertIn("Installing 16/65", text)
+        self.assertIn("<blockquote>Save &lt;text&gt; &amp; links</blockquote>", text)
+        self.assertIn("!test4", text)
+        self.assertNotIn("!test5", text)
+        self.assertIn("+2", text)
+        self.assertIn("@example", text)
+
+    async def test_slow_download_updates_same_form(self):
+        installer = Installer()
+        call = Mock()
+        with (
+            patch("asyncio.wait", new_callable=AsyncMock, return_value=(set(), set())),
+            patch.object(installer, "_download_module", return_value="source"),
+            patch.object(system_ui, "edit") as edit,
+        ):
+            result = await installer._download_for_install(call, {"name": "Demo"}, 16, 65)
+        self.assertEqual(result, "source")
+        self.assertIs(edit.await_args.args[1], call)
+        self.assertIn("Downloading 16/65", edit.await_args.args[2])
+        self.assertIn("Demo", edit.await_args.args[2])
