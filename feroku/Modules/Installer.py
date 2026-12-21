@@ -86,7 +86,8 @@ class Installer(loader.Module):
         "nuking": "<b>Removing userbot...</b>",
         "dlmall_no_repo": "<b>Add at least one modules repository:</b> <code>.cfg Installer modules_repo &lt;url&gt;</code>",
         "dlmall_start": "<b>Installing all modules from</b> <code>{}</code>",
-        "dlmall_failed": "<b>Installed {} of {} modules.</b>\nFailed:\n<blockquote expandable>{}</blockquote>",
+        "dlmall_progress": "<b>Installing {}/{}</b>\n<blockquote>{}</blockquote>",
+        "dlmall_failed": "<b>Installed {} of {} modules.</b>\n<blockquote>Stopped at {}.</blockquote>",
         "dlmall_done": "<b>Installed {} modules.</b>",
         "repositories": "<b>Select a modules repository</b>\n<blockquote>Repositories: {}</blockquote>",
         "repository_modules": "<b>Modules in</b> <code>{}</code>\n<blockquote>Total modules: {}</blockquote>",
@@ -290,7 +291,6 @@ class Installer(loader.Module):
                 entry["download_url"] = snapshot + entry["url"][len(base):]
             seen.add(entry["name"].lower())
             modules.append(entry)
-        modules.sort(key=lambda item: item["name"].lower())
         return modules
 
     async def _download_module(self, entry):
@@ -523,39 +523,26 @@ class Installer(loader.Module):
             await system_ui.edit(self, call, self.strings["repository_failed"].format(label))
             return
 
-        failed = []
-        for batch in utils.chunks(modules, 4):
-            sources = await asyncio.gather(
-                *(self._download_module(item) for item in batch),
-                return_exceptions=True,
+        total = len(modules)
+        for index, module in enumerate(modules, 1):
+            name = utils.escape_html(module["name"])
+            await system_ui.edit(
+                self, call, self.strings["dlmall_progress"].format(index, total, name),
+                reply_markup=[],
             )
-            for module, source in zip(batch, sources):
-                if isinstance(source, asyncio.CancelledError):
-                    raise source
-                if isinstance(source, Exception):
-                    logger.warning("Download failed for %s: %s", module["name"], source)
-                    failed.append(module["name"])
-                    continue
-                try:
-                    if not await self.load_module(
-                        source, call, origin=module["url"], save_fs=True, _show_card=False,
-                    ):
-                        failed.append(module["name"])
-                except Exception:
-                    logger.exception("Installation failed for %s", module["name"])
-                    failed.append(module["name"])
-
-        installed = len(modules) - len(failed)
-        if not modules:
-            text = self.strings["no_module"]
-        elif failed:
-            text = self.strings["dlmall_failed"].format(
-                installed,
-                len(modules),
-                "\n".join(map(utils.escape_html, failed)),
-            )
+            try:
+                source = await self._download_module(module)
+                installed = await self.load_module(
+                    source, call, origin=module["url"], save_fs=True, _show_card=False,
+                )
+            except Exception:
+                logger.exception("Installation failed for %s", module["name"])
+                installed = False
+            if not installed:
+                text = self.strings["dlmall_failed"].format(index - 1, total, name)
+                break
         else:
-            text = self.strings["dlmall_done"].format(installed)
+            text = self.strings["dlmall_done"].format(total) if total else self.strings["no_module"]
         await system_ui.edit(self, call,
             text,
             reply_markup=[

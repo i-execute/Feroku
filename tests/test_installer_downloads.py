@@ -57,7 +57,7 @@ class InstallerDownloads(unittest.IsolatedAsyncioTestCase):
             for entry in entries:
                 self.assertEqual(entry["download_url"], manifest.replace("full.txt", entry["name"] + ".py"))
 
-    async def test_batch_continues_after_timeout(self):
+    async def test_install_stops_after_timeout(self):
         installer = Installer()
         installer.load_module = AsyncMock(return_value=True)
         counts = {}
@@ -76,10 +76,10 @@ class InstallerDownloads(unittest.IsolatedAsyncioTestCase):
             self.assertLogs(level="WARNING"),
         ):
             await installer._inline__install_all(Mock(), "https://example.org/modules")
-        self.assertEqual(counts, {"full.txt": 2, "A.py": 2, "B.py": 3, "C.py": 1, "D.py": 1, "E.py": 1})
+        self.assertEqual(counts, {"full.txt": 2, "A.py": 2, "B.py": 3})
         loaded = [call.args[0] for call in installer.load_module.await_args_list]
-        self.assertEqual(loaded, ["A.py", "C.py", "D.py", "E.py"])
-        self.assertIn("4 of 5", edit.await_args.args[2])
+        self.assertEqual(loaded, ["A.py"])
+        self.assertIn("1 of 5", edit.await_args.args[2])
         self.assertIn("B", edit.await_args.args[2])
 
     async def test_missing_file_is_not_retried(self):
@@ -87,3 +87,50 @@ class InstallerDownloads(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(requests.HTTPError):
                 await Installer()._download_text(REPO + "/missing.py")
             get.assert_called_once()
+
+    async def test_install_in_manifest_order(self):
+        installer = Installer()
+        call = Mock()
+        events = []
+
+        async def edit(module, target, text, **kwargs):
+            self.assertIs(target, call)
+            events.append(text)
+
+        async def download(entry):
+            events.append("download " + entry["name"])
+            return entry["name"]
+
+        async def install(source, target, **kwargs):
+            self.assertIs(target, call)
+            events.append("install " + source)
+            return True
+
+        with (
+            patch.object(installer, "_download_text", return_value="Zed\nAlpha\nMiddle"),
+            patch.object(installer, "_download_module", side_effect=download),
+            patch.object(installer, "load_module", side_effect=install),
+            patch.object(system_ui, "edit", side_effect=edit),
+        ):
+            await installer._inline__install_all(call, "https://example.org/modules")
+        expected = []
+        for index, name in enumerate(("Zed", "Alpha", "Middle"), 1):
+            expected.extend([
+                installer.strings["dlmall_progress"].format(index, 3, name),
+                "download " + name,
+                "install " + name,
+            ])
+        self.assertEqual(events[1:-1], expected)
+        self.assertEqual(events[-1], installer.strings["dlmall_done"].format(3))
+
+    async def test_failed_install_blocks_next_download(self):
+        installer = Installer()
+        with (
+            patch.object(installer, "_download_text", return_value="Zed\nAlpha"),
+            patch.object(installer, "_download_module", return_value="source") as download,
+            patch.object(installer, "load_module", return_value=False),
+            patch.object(system_ui, "edit") as edit,
+        ):
+            await installer._inline__install_all(Mock(), "https://example.org/modules")
+        download.assert_awaited_once()
+        self.assertIn("Stopped at Zed", edit.await_args.args[2])
