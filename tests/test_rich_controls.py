@@ -7,15 +7,20 @@ from telethon.tl import types
 from feroku import system_ui
 from feroku.inline.core import InlineManager
 from feroku.inline.tl import TelethonBot
+from feroku.inline.types import InlineQuery
 
 
 class RichControls(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         client = SimpleNamespace(
             feroku_me=SimpleNamespace(premium=True),
-            dispatcher=SimpleNamespace(security=SimpleNamespace(_owner=[1])),
+            dispatcher=SimpleNamespace(
+                security=SimpleNamespace(
+                    _owner=[1], get_flags=MagicMock(), check=AsyncMock(return_value=True)
+                )
+            ),
         )
-        registry = SimpleNamespace(callback_handlers={}, emit_activity=MagicMock())
+        registry = SimpleNamespace(inline_handlers={}, callback_handlers={}, emit_activity=MagicMock())
         manager = InlineManager(client, {}, registry)
         manager._me = 1
         manager._bot_client = MagicMock()
@@ -27,12 +32,18 @@ class RichControls(unittest.IsolatedAsyncioTestCase):
         self.inline_id = types.InputBotInlineMessageID(1, 2, 3)
 
         async def invoke(uid, *args, **kwargs):
+            from telethon import TelegramClient
+
+            self.anchor = kwargs["reply_to"]
+            builder = SimpleNamespace(_client=TelegramClient)
             query = SimpleNamespace(
-                query=uid, builder=SimpleNamespace(article=AsyncMock()), answer=AsyncMock()
+                id=1, sender_id=1, text=uid, builder=builder, answer=AsyncMock()
             )
-            await manager._form_inline_handler(query)
+            await manager._form_inline_handler(InlineQuery(query))
             query.answer.assert_awaited_once()
-            self.assertEqual(query.builder.article.await_args.kwargs["text"], "\u2063")
+            article = query.answer.await_args.args[0][0]
+            self.assertTrue(bytes(article))
+            self.initial = article.send_message.rich_message.html
             await manager._chosen_inline_handler(
                 types.UpdateBotInlineSend(user_id=1, query=uid, id="test", msg_id=self.inline_id)
             )
@@ -97,8 +108,19 @@ class RichControls(unittest.IsolatedAsyncioTestCase):
         config.inline = self.manager
         config.allmodules = SimpleNamespace(modules=[], libraries=[])
         config.config["cfg_emoji"] = '<tg-emoji emoji-id="5389032763510795246">X</tg-emoji>'
-        await config.inline__choose_category(1)
+        message = types.Message(id=83, peer_id=types.PeerUser(1), message=".cfg", out=True)
+        message.delete = AsyncMock()
+
+        async def verify_order(*args):
+            message.delete.assert_not_awaited()
+
+        self.manager.bot._call_inline.side_effect = verify_order
+        await config.cfg(message)
+        self.manager.bot._call_inline.side_effect = None
+        self.assertEqual(self.anchor, 83)
+        message.delete.assert_awaited_once()
         html = self.request()
+        self.assertEqual(self.initial, html)
         self.assertIn(config.config["cfg_emoji"], html)
         self.assertIn("<tg-button-row", html)
         request = self.manager.bot._call_inline.await_args.args[1]
@@ -114,6 +136,10 @@ class RichControls(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<tg-button-row", self.request())
         await self.manager._callback_query_handler(call)
         self.assertEqual(self.manager.bot._call_inline.await_count, 2)
+        call.data = unit["buttons"][-1][0]["_callback_data"].encode()
+        await self.manager._callback_query_handler(call)
+        self.assertIn(config.config["cfg_emoji"], self.request())
+        self.assertIn("<tg-button-row", self.request())
 
     async def test_rich_toggle_replaces_keyboard(self):
         from feroku.Modules.Settings import Settings
@@ -141,3 +167,30 @@ class RichControls(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(edit.kwargs["buttons"][0][0].text, "Enable")
         self.assertIn("Disable</tg-button>", self.request())
         self.assertEqual(self.manager.bot._call_inline.await_count, 2)
+
+    async def test_premium_topic_reply_anchor(self):
+        for parent, expected in ((77, 83), (81, 81)):
+            with self.subTest(parent=parent):
+                message = types.Message(
+                    id=83, peer_id=types.PeerChannel(10), message=".cfg",
+                    reply_to=types.MessageReplyHeader(
+                        reply_to_msg_id=parent, reply_to_top_id=77, forum_topic=True
+                    ),
+                )
+                await system_ui.form(
+                    self.module, "Panel", message, silent=True,
+                    reply_markup=[[{"text": "Close", "action": "close"}]],
+                )
+                self.assertEqual(self.anchor, expected)
+                client = AsyncMock()
+                result = SimpleNamespace(_query_id=50, result=SimpleNamespace(id="result"))
+                client.inline_query.return_value = [result]
+                client.get_input_entity.return_value = types.InputPeerChannel(10, 20)
+                client._get_response_message = MagicMock()
+                manager = InlineManager(client, {}, self.manager._allmodules)
+                manager._units["test"] = {"rich_controls": True}
+                await manager._invoke_unit("test", message, top_msg_id=77, reply_to=self.anchor)
+                request = client.await_args.args[0]
+                self.assertTrue(bytes(request))
+                self.assertEqual(request.reply_to.reply_to_msg_id, expected)
+                self.assertEqual(request.reply_to.top_msg_id, 77)

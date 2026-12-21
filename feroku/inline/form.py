@@ -15,7 +15,7 @@ import asyncio
 from asyncio import Event
 from urllib.parse import urlparse
 
-from telethon.errors.rpcerrorlist import ChatSendInlineForbiddenError
+from telethon.errors.rpcerrorlist import ChatSendInlineForbiddenError, MessageNotModifiedError
 from telethon.tl.types import InputGeoPoint, Message
 
 from .. import utils
@@ -281,7 +281,11 @@ class Form(InlineUnit):
 
         top_msg_id = utils.get_topic(message) or top_msg_id
 
-        if isinstance(message, Message) and not silent:
+        if rich_controls and isinstance(message, Message) and self._premium() and reply_to is None:
+            parent = getattr(message.reply_to, "reply_to_msg_id", None)
+            reply_to = parent if parent and parent != top_msg_id else message.id
+
+        if isinstance(message, Message) and not silent and not rich_controls:
             try:
                 status_message = await (
                     message.edit if message.out else message.respond
@@ -322,6 +326,10 @@ class Form(InlineUnit):
                 " buttons"
             )
             ttl = 10 * 60
+
+        if rich_controls:
+            controls, reply_markup = self._rich_controls(reply_markup)
+            rich_message = str(rich_message) + controls
 
         self._units[unit_id] = {
             "type": "form",
@@ -412,7 +420,7 @@ class Form(InlineUnit):
         self._units[unit_id]["chat"] = utils.get_chat_id(m)
         self._units[unit_id]["message_id"] = m.id
 
-        if isinstance(message, Message) and message.out:
+        if not rich_controls and isinstance(message, Message) and message.out:
             with contextlib.suppress(Exception):
                 await message.delete()
 
@@ -429,7 +437,7 @@ class Form(InlineUnit):
         if rich_controls or needs_premium_emoji_pre_edit or not isinstance(
             base_reply_markup, Placeholder
         ):
-            if needs_premium_emoji_pre_edit:
+            if needs_premium_emoji_pre_edit and not rich_controls:
                 await asyncio.sleep(0.3)
             final_markup = (
                 base_reply_markup
@@ -445,16 +453,13 @@ class Form(InlineUnit):
                     else {"rich_message": rich_message}
                 )
                 try:
-                    if rich_controls:
-                        await msg.edit(
-                            rich_html=rich_message, rich_controls=True, reply_markup=final_markup
-                        )
-                    else:
-                        await self.bot.edit_rich_message(
-                            inline_message_id=inline_message_id,
-                            reply_markup=self.generate_markup(final_markup),
-                            **rich_kwargs,
-                        )
+                    await self.bot.edit_rich_message(
+                        inline_message_id=inline_message_id,
+                        reply_markup=None if rich_controls else self.generate_markup(final_markup),
+                        **rich_kwargs,
+                    )
+                    edited = True
+                except MessageNotModifiedError:
                     edited = True
                 except Exception:
                     logger.exception("Unable to finalize Rich form")
@@ -466,6 +471,10 @@ class Form(InlineUnit):
                     await msg.delete()
                 await self._unload_unit(unit_id)
                 return False
+
+        if rich_controls and isinstance(message, Message) and message.out:
+            with contextlib.suppress(Exception):
+                await message.delete()
 
         self._allmodules.emit_activity("form_opened")
         return msg
@@ -535,13 +544,13 @@ class Form(InlineUnit):
         try:
             match True:
                 case _ if form.get("rich_controls"):
-                    placeholder = await inline_query.builder.article(
+                    article = await inline_query.rich_article(
                         title="Feroku",
-                        text="\u2063",
+                        html=form["rich_message"],
                         buttons=self.generate_markup([[{"text": "\u00ad", "data": "\u00ad"}]]),
                         id=utils.rand(20),
                     )
-                    await inline_query.answer([placeholder], cache_time=0)
+                    await inline_query.answer([article], cache_time=0)
                 case _ if not form.get("premium_emoji_pre_edit") and any(
                     key in form for key in ("rich_message", "rich_html", "markdown")
                 ):

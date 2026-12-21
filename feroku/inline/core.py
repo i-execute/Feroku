@@ -20,7 +20,9 @@ from telethon.errors.rpcerrorlist import (
     FloodWaitError,
 )
 from telethon.sessions import SQLiteSession
+from telethon.tl.functions.messages import SendInlineBotResultRequest
 from telethon.tl.types import (
+    InputReplyToMessage,
     Message,
     UpdateBotChatBoost,
     UpdateBotChatInviteRequester,
@@ -466,6 +468,19 @@ class InlineManager(
         result = q[0]
         track_result(result)
         try:
+            if unit and unit.get("rich_controls") and top_msg_id and target_reply:
+                peer = await self._client.get_input_entity(target)
+                request = SendInlineBotResultRequest(
+                    peer=peer,
+                    query_id=result._query_id,
+                    id=result.result.id,
+                    reply_to=InputReplyToMessage(
+                        reply_to_msg_id=getattr(target_reply, "id", target_reply),
+                        top_msg_id=getattr(top_msg_id, "id", top_msg_id),
+                    ),
+                )
+                updates = await self._client(request)
+                return self._client._get_response_message(request, updates, peer)
             return await result.click(target, reply_to=target_reply)
         except Exception as error:
             error_name = str(getattr(error, "message", "") or error).upper()
