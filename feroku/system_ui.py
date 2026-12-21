@@ -1,8 +1,9 @@
 import html
+import inspect
 import logging
 import re
 
-from telethon.errors import RPCError
+from telethon.errors import FloodWaitError, RPCError, WebpageMediaEmptyError
 
 from . import loader, utils
 from ._rich_text import compact_html
@@ -110,3 +111,76 @@ async def answer(module, message, response="", *, rich_message=None, **kwargs):
         except RPCError:
             logger.debug("Rich reply rejected", exc_info=True)
     return await utils.answer(message, response, **kwargs)
+
+
+def module_banner(source):
+    match = re.search(r"(?im)^[ \t]*#[ \t]*meta[ \t]+banner[ \t]*:[ \t]*(\S+)", source or "")
+    if not match or not utils.check_url(match[1]):
+        return None
+    url = match[1]
+    if re.match(r"https://github\.com/[^/]+/[^/]+/(blob|raw)/[^/]+/.+", url):
+        return utils.normalize_git_url(url)
+    return url
+
+
+def module_commands(commands, inline_handlers, prefix, bot, config, undoc):
+    rows = []
+    for name, handler in sorted(commands.items()):
+        command = f"<code>{utils.escape_html(prefix + name)}</code>"
+        aliases = [
+            f"<code>{utils.escape_html(prefix + alias)}</code>"
+            for alias in loader.command_aliases(handler)
+        ]
+        if aliases:
+            command += " (" + ", ".join(aliases) + ")"
+        doc = utils.escape_html(inspect.getdoc(handler) or undoc)
+        rows.append(f'{config["command_emoji"]} {command} {doc}')
+    for name, handler in sorted(inline_handlers.items()):
+        command = utils.escape_html(f"@{bot} {name}")
+        doc = utils.escape_html(inspect.getdoc(handler) or undoc)
+        rows.append(f'{config["inline_emoji"]} <code>{command}</code> {doc}')
+    return rows
+
+
+def module_card(
+    strings, title, description, commands, placeholders, developer, banner,
+    *, dependencies="", notice="",
+):
+    sections = []
+    if banner:
+        sections.append(f'<figure><img src="{html.escape(banner, quote=True)}"/></figure>')
+    sections.append(f"<h2>{title}</h2>")
+    if description:
+        sections.append(f"<p>{description}</p>")
+    for label, rows in (("rich_commands", commands), ("rich_placeholders", placeholders)):
+        if rows:
+            sections.append(
+                f"<details><summary>{strings[label]}</summary>"
+                + "".join(f"<p>{line}</p>" for line in rows)
+                + "</details>"
+            )
+    for detail in (developer, dependencies):
+        if detail:
+            sections.append(f"<p>{detail}</p>")
+    sections.append(notice)
+    return copy_codes("".join(sections))
+
+
+async def show_module_card(message, card, fallback):
+    try:
+        if isinstance(message, InlineMessage):
+            try:
+                return await message.edit(rich_html=card, reply_markup=[])
+            except RPCError as error:
+                if not card.startswith("<figure>") or not (
+                    isinstance(error, WebpageMediaEmptyError)
+                    or error.message in {"RICH_MESSAGE_PHOTO_NO_MEDIA_FOUND", "EXTERNAL_MEDIA_NOT_SUPPORTED"}
+                ):
+                    raise
+                return await message.edit(rich_html=card.partition("</figure>")[2], reply_markup=[])
+        return await utils.answer_with_media_fallback(message, rich_message=card)
+    except FloodWaitError:
+        raise
+    except RPCError:
+        logger.debug("Rich module card rejected", exc_info=True)
+        return await utils.answer(message, fallback)

@@ -322,7 +322,7 @@ async def answer_with_media_fallback(message, *args, **kwargs):
             )
             if without_images == rich_message:
                 raise
-            kwargs["rich_message"] = without_images
+            kwargs["rich_message"] = re.sub(r"<figure>\s*</figure>", "", without_images, flags=re.I)
         elif not kwargs.get("file"):
             raise
         kwargs.pop("file", None)

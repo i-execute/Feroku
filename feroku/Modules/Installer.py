@@ -723,14 +723,13 @@ class Installer(loader.Module):
 
         developer = re.search(r"# ?meta developer: ?(.+)", doc)
         developer = developer.group(1) if developer else False
-        banner = re.search(r"# ?meta banner: ?(.+)", doc)
-        banner = banner.group(1).strip() if banner else None
+        banner = system_ui.module_banner(doc)
         banner_kwargs = (
             {
                 "file": InputMediaWebPage(banner, optional=True),
                 "invert_media": True,
             }
-            if banner and utils.check_url(banner)
+            if banner
             else {}
         )
 
@@ -1040,37 +1039,10 @@ class Installer(loader.Module):
         else:
             developer = ""
 
-        def loaded_msg(rich: bool = False):
-            if rich:
-                sections = [f"<h2>{self.strings['loaded'].format(utils.escape_html(modname.strip()))}</h2>"]
-                if mod_doc:
-                    sections.append(f"<p>{mod_doc}</p>")
-                if modhelp:
-                    sections.append(
-                        f"<details><summary>{self.strings['rich_commands']}</summary>"
-                        + "".join(f"<p>{line}</p>" for line in modhelp)
-                        + "</details>"
-                    )
-                if placeholders:
-                    sections.append(
-                        f"<details><summary>{self.strings['rich_placeholders']}</summary>"
-                        + "".join(f"<p>{line}</p>" for line in placeholders)
-                        + "</details>"
-                    )
-                if developer:
-                    sections.append(f"<p>{developer}</p>")
-                if depends_from:
-                    sections.append(f"<p>{depends_from}</p>")
-                return (
-                    (
-                        f'<figure><img src="{utils.escape_html(banner)}"/></figure>'
-                        if banner
-                        else ""
-                    )
-                    + "".join(sections)
-                )
+        title = self.strings["loaded"].format(utils.escape_html(modname.strip()))
 
-            sections = [self.strings["loaded"].format(modname.strip())]
+        def loaded_msg():
+            sections = [title]
             if mod_doc:
                 sections.append(mod_doc)
             if modhelp:
@@ -1093,10 +1065,11 @@ class Installer(loader.Module):
 
         async def answer_loaded():
             if self.config["rich_mode"]:
-                return await system_ui.answer(
-                    self, message, loaded_msg(),
-                    rich_message=system_ui.copy_codes(loaded_msg(rich=True)),
+                card = system_ui.module_card(
+                    self.strings, title, mod_doc, modhelp, placeholders, developer,
+                    banner, dependencies=depends_from,
                 )
+                return await system_ui.show_module_card(message, card, loaded_msg())
             return await utils.answer_with_media_fallback(
                 message,
                 loaded_msg(),
@@ -1111,44 +1084,13 @@ class Installer(loader.Module):
             return True
 
         help_module = self.lookup("help")
-        command_emoji = (
-            help_module.config["command_emoji"]
-            if help_module and hasattr(help_module, "config")
-            else "→"
+        modhelp = system_ui.module_commands(
+            instance.commands,
+            instance.inline_handlers if self.inline.init_complete else {},
+            self.get_prefix(), self.inline.bot_username,
+            help_module.config if help_module else {"command_emoji": "→", "inline_emoji": "→"},
+            self.strings["undoc"],
         )
-
-        for _name, fun in sorted(
-            instance.commands.items(),
-            key=lambda x: x[0],
-        ):
-            modhelp.append(
-                "{} <code>{}{}</code> {}".format(
-                    command_emoji,
-                    utils.escape_html(self.get_prefix()),
-                    _name,
-                    (
-                        utils.escape_html(inspect.getdoc(fun))
-                        if fun.__doc__
-                        else self.strings["undoc"]
-                    ),
-                )
-            )
-
-        if self.inline.init_complete:
-            for _name, fun in sorted(
-                instance.inline_handlers.items(),
-                key=lambda x: x[0],
-            ):
-                modhelp.append(
-                    self.strings["ihandler"].format(
-                        f"@{self.inline.bot_username} {_name}",
-                        (
-                            utils.escape_html(inspect.getdoc(fun))
-                            if fun.__doc__
-                            else self.strings["undoc"]
-                        ),
-                    )
-                )
 
         try:
             await answer_loaded()

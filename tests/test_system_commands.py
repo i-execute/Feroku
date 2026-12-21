@@ -4,7 +4,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
-from feroku import loader, utils
+from feroku import loader, system_ui, utils
 from feroku.database import Database
 from feroku.inline.types import InlineMessage
 
@@ -173,6 +173,58 @@ class SystemCommands(unittest.IsolatedAsyncioTestCase):
                                             *button.get("args", ()),
                                             **button.get("kwargs", {}),
                                         )
+
+    async def test_module_cards(self):
+        import tempfile
+        from pathlib import Path
+
+        source = (
+            "# meta banner: https://github.com/example/modules/blob/main/card.png\n"
+            "# meta developer: @example\n"
+            "from .. import loader\n"
+            "class CardDemo(loader.Module):\n"
+            '    strings = {"name": "CardDemo"}\n'
+            "    @loader.command()\n"
+            "    async def carddemo(self, message):\n"
+            "        return 1\n"
+        )
+        self.client.dispatcher.raw_handlers = []
+        self.client.dispatcher.bot_update_handlers = []
+        installer = self.registry.commands["dlm"].__self__
+        message = SimpleNamespace(message=".dlm https://example.org/CardDemo.py")
+        with (
+            tempfile.TemporaryDirectory() as root,
+            patch.object(loader, "MODULES_PATH", Path(root)),
+            patch.object(installer, "_download_text", return_value=source),
+            patch.object(utils, "answer_with_media_fallback", return_value=message) as send,
+        ):
+            await installer.dlm(message)
+            installed = send.await_args.kwargs["rich_message"]
+            message.message = ".help CardDemo"
+            await self.registry.commands["help"](message)
+            help_card = send.await_args.kwargs["rich_message"]
+            self.assertEqual(installed.replace(" <b>loaded</b>", ""), help_card)
+            self.assertTrue(help_card.startswith(
+                '<figure><img src="https://raw.githubusercontent.com/example/modules/main/card.png"/></figure>'
+            ))
+            self.assertIn('type="copy_text" text=".carddemo"', help_card)
+            self.assertIn('type="copy_text" text="CardDemo"', help_card)
+            self.registry.commands["help"].__self__.config["show_preview_in_help"] = False
+            await self.registry.commands["help"](message)
+            self.assertNotIn("<img", send.await_args.kwargs["rich_message"])
+
+    async def test_inline_card_keeps_buttons_when_banner_is_rejected(self):
+        from telethon.errors import WebpageMediaEmptyError
+
+        message = Mock(spec=InlineMessage)
+        message.edit = AsyncMock(side_effect=[WebpageMediaEmptyError(request=None), True])
+        card = system_ui.module_card(
+            {}, "<code>Example</code>", "", [], [], "", "https://example.org/banner.png"
+        )
+        await system_ui.show_module_card(message, card, "Example")
+        retry = message.edit.await_args.kwargs["rich_html"]
+        self.assertNotIn("<figure>", retry)
+        self.assertIn('type="copy_text" text="Example"', retry)
 
     async def test_execution_and_translation(self):
         message = SimpleNamespace(

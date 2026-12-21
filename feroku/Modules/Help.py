@@ -114,10 +114,6 @@ class Help(loader.Module):
             ),
         )
 
-    def _get_banner_url(self, doc: str):
-        match = re.search(r"# ?meta banner: ?(.+)", doc)
-        return match.group(1).strip() if match else None
-
     def _module_emoji(self, module) -> str:
         return self.config[
             "core_emoji" if module.__origin__.startswith("<core") else "plain_emoji"
@@ -162,167 +158,58 @@ class Help(loader.Module):
         except (KeyError, AttributeError):
             name = getattr(module, "name", self.strings["unknown_module"])
 
-        _name = (
-            "{} (v{})".format(
-                utils.escape_html(name), ".".join(map(str, module.__version__))
-            )
-            if hasattr(module, "__version__")
-            else utils.escape_html(name)
-        )
-
-        reply = "{} <b>{}</b>:".format(
-            "",
-            _name,
-        )
-        inline_cmd = ""
-        cmds = ""
-        if module.__doc__:
-            reply += (
-                "\n"
-                + self.config["desc_icon"]
-                + " <i>"
-                + utils.escape_html(inspect.getdoc(module))
-                + "\n</i>"
-            )
-
-        if isinstance(self.lookup(args), loader.Library):
+        if isinstance(module, loader.Library):
             return await system_ui.answer(self, message, self.strings["help_lib"].format(name))
 
+        title = f"<b>Module</b> <code>{utils.escape_html(name.strip())}</code>"
+        if hasattr(module, "__version__"):
+            title += " (v" + ".".join(map(str, module.__version__)) + ")"
+        description = ""
+        if module.__doc__:
+            description = f"<i>{utils.escape_html(inspect.getdoc(module))}</i>"
+
         commands = {
-            name: func
-            for name, func in module.commands.items()
+            key: func
+            for key, func in module.commands.items()
             if await self.allmodules.check_security(message, func)
         }
-
-        if hasattr(module, "inline_handlers"):
-            for name, fun in module.inline_handlers.items():
-                inline_cmd += (
-                    "\n{} <code>{}</code> {}".format(
-                        self.config["inline_emoji"],
-                        f"@{self.inline.bot_username} {name}",
-                        (
-                            utils.escape_html(inspect.getdoc(fun))
-                            if fun.__doc__
-                            else self.strings["undoc"]
-                        ),
-                    )
-                )
-
-        lines = []
-        for name, fun in commands.items():
-            lines.append(
-                self.config["command_emoji"]
-                + " <code>{}{}</code>{} {}".format(
-                    utils.escape_html(self.get_prefix()),
-                    name,
-                    (
-                        " ({})".format(
-                            ", ".join(
-                                "<code>{}{}</code>".format(
-                                    utils.escape_html(self.get_prefix()),
-                                    alias,
-                                )
-                                for alias in self.find_aliases(name)
-                            )
-                        )
-                        if self.find_aliases(name)
-                        else ""
-                    ),
-                    (
-                        utils.escape_html(inspect.getdoc(fun))
-                        if fun.__doc__
-                        else self.strings["undoc"]
-                    ),
-                )
-            )
-        cmds = "\n".join(lines)
-        developer = re.search(
-            r"# ?meta developer: ?(.+)", getattr(module, "__source__", None)
+        lines = system_ui.module_commands(
+            commands, getattr(module, "inline_handlers", {}), self.get_prefix(),
+            self.inline.bot_username, self.config, self.strings["undoc"],
         )
-        dev_text = system_ui.developer_text(developer.group(1)) if developer else None
-        placeholders = "\n".join(
-            utils.help_placeholders(module.__class__.__name__, self)
+        source = getattr(module, "__source__", None) or ""
+        developer = re.search(r"# ?meta developer: ?(.+)", source)
+        credit = (
+            self.strings["developer"].format(system_ui.developer_text(developer[1]))
+            if developer else ""
         )
-
-        banner_kwargs = {}
-        banner_url = None
-        if self.config["show_preview_in_help"]:
-            try:
-                source = getattr(module, "__source__", None)
-                if source:
-                    banner_url = self._get_banner_url(source)
-                    if banner_url:
-                        banner_kwargs = {
-                            "file": InputMediaWebPage(banner_url, optional=True),
-                            "invert_media": True,
-                        }
-            except Exception:
-                pass
+        placeholders = list(utils.help_placeholders(module.__class__.__name__, self))
+        banner = system_ui.module_banner(source) if self.config["show_preview_in_help"] else None
+        notice = self.strings["not_exact"] if not exact else ""
+        if module.__origin__.startswith("<core"):
+            notice += self.strings["core_notice"]
+        plain = title
+        if description:
+            plain += f'\n{self.config["desc_icon"]} {description}'
+        if lines:
+            plain += "<blockquote expandable>" + "\n".join(lines) + "</blockquote>"
+        if placeholders:
+            plain += "<blockquote expandable>" + "\n".join(placeholders) + "</blockquote>"
+        plain += credit + notice
 
         if self.config["rich_mode"]:
-            rich_commands = "".join(
-                f"<p>{line.strip()}</p>" for line in lines if line.strip()
+            card = system_ui.module_card(
+                self.strings, title, description, lines,
+                placeholders, credit, banner, notice=notice,
             )
-            rich_inline = "".join(
-                f"<p>{line.strip()}</p>"
-                for line in inline_cmd.splitlines()
-                if line.strip()
-            )
-            rich_placeholders = "".join(
-                f"<p>{line.strip()}</p>"
-                for line in placeholders.splitlines()
-                if line.strip()
-            )
-            rich_message = (
-                (
-                    f'<figure><img src="{utils.escape_html(banner_url)}"/></figure>'
-                    if banner_url
-                    else ""
-                )
-                + reply.replace("\r\n", "<br>").replace("\n", "<br>")
-                + (
-                    f"<details><summary>{self.strings['rich_commands']}</summary>"
-                    f"{rich_commands}{rich_inline}</details>"
-                    if rich_commands or rich_inline
-                    else ""
-                )
-                + (
-                    f"<details><summary>{self.strings['rich_placeholders']}</summary>"
-                    f"{rich_placeholders}</details>"
-                    if rich_placeholders
-                    else ""
-                )
-                + (f"<p>{self.strings['developer'].format(dev_text)}</p>" if dev_text else "")
-                + (self.strings["not_exact"] if not exact else "")
-                + (
-                    self.strings["core_notice"]
-                    if module.__origin__.startswith("<core")
-                    else ""
-                )
-            )
-            await utils.answer_with_media_fallback(
-                message,
-                rich_message=system_ui.copy_codes(rich_message),
-            )
+            await system_ui.show_module_card(message, card, plain)
             return
 
-        await utils.answer_with_media_fallback(
-            message,
-            f"{reply}<blockquote expandable>{cmds}{inline_cmd}</blockquote>"
-            + (
-                f"<blockquote expandable>\n{placeholders}</blockquote>"
-                if placeholders
-                else ""
-            )
-            + (self.strings["developer"].format(dev_text) if dev_text else "")
-            + (self.strings["not_exact"] if not exact else "")
-            + (
-                f"\n{self.strings['core_notice']}"
-                if module.__origin__.startswith("<core")
-                else ""
-            ),
-            **banner_kwargs,
+        banner_kwargs = (
+            {"file": InputMediaWebPage(banner, optional=True), "invert_media": True}
+            if banner else {}
         )
+        await utils.answer_with_media_fallback(message, plain, **banner_kwargs)
 
     @loader.command()
     async def helphide(self, message: Message):
