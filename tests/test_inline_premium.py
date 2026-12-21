@@ -51,7 +51,7 @@ class PremiumInlineTests(unittest.IsolatedAsyncioTestCase):
         manager._bot_client = SimpleNamespace(edit_message=AsyncMock())
         manager.bot = SimpleNamespace(edit_message_reply_markup=AsyncMock())
         manager._units = {"test": {"inline_message_id": "id"}}
-        module = SimpleNamespace(config={"rich_mode": True}, inline=manager)
+        module = SimpleNamespace(config={"rich_mode": False}, inline=manager)
         markup = [[{"text": "test", "data": "test"}]]
         text = '<b>test</b> <tg-emoji emoji-id="5389032763510795246">X</tg-emoji>'
         await system_ui.form(module, text, 1, reply_markup=markup)
@@ -67,6 +67,7 @@ class PremiumInlineTests(unittest.IsolatedAsyncioTestCase):
         manager.bot.edit_message_reply_markup.assert_awaited_once_with(
             inline_message_id="id", chat_id=None, message_id=None, reply_markup=[]
         )
+        module.config["rich_mode"] = True
         await system_ui.form(module, "plain", 1, reply_markup=markup)
         self.assertEqual(manager.form.await_args.kwargs["rich_message"], "plain")
 
@@ -83,10 +84,12 @@ class PremiumInlineTests(unittest.IsolatedAsyncioTestCase):
         manager._client = SimpleNamespace(feroku_me=SimpleNamespace(premium=True))
         manager._client.loader = SimpleNamespace(inline=manager)
         message = SimpleNamespace(message=".cfg", out=True, client=manager._client)
+        config.inline = manager
         await config.cfg(message)
         manager.form.assert_awaited_once()
         args = manager.form.await_args
-        self.assertNotIn("rich_message", args.kwargs)
+        self.assertTrue(args.kwargs["rich_controls"])
+        self.assertIn(config.config["cfg_emoji"], args.kwargs["rich_message"])
         self.assertTrue(manager._needs_premium_emoji_pre_edit(args.args[0]))
         _, entities = html.parse(args.args[0])
         self.assertEqual(

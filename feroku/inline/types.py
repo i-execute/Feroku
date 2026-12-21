@@ -40,6 +40,21 @@ class InlineMessage:
         rich_message = kwargs.pop("rich_message", None)
         rich_html = kwargs.pop("rich_html", None)
         markdown = kwargs.pop("markdown", None)
+        if kwargs.pop("rich_controls", False):
+            manager = self.inline_manager
+            unit = self._units[self.unit_id]
+            controls, rows = manager._rich_controls(kwargs.get("reply_markup"))
+            await manager.bot.edit_rich_message(
+                inline_message_id=unit.get("inline_message_id") or self.inline_message_id,
+                html=rich_html + controls,
+                reply_markup=None,
+            )
+            for row in manager._normalize_markup(unit.get("buttons") or []):
+                for button in row:
+                    if "_callback_data" in button:
+                        manager._custom_map.pop(button["_callback_data"], None)
+            unit.update(buttons=rows, rich_message=rich_html, rich_controls=True)
+            return self
         screen = rich_html if hasattr(rich_html, "without_widgets") else None
         if screen is not None:
             rich_html, rich_rows = screen.without_widgets()

@@ -62,26 +62,7 @@ class Utils(InlineUnit):
             return str(emoji_id).strip()
         return None
 
-    def _generate_markup(
-        self: "InlineManager",
-        markup_obj: FerokuReplyMarkup | str | None,
-    ) -> list[list[typing.Any]] | None:
-        if not markup_obj:
-            return None
-
-        if hasattr(markup_obj, "SUBCLASS_OF_ID"):
-            return markup_obj
-
-        markup = []
-
-        map_ = (
-            self._units[markup_obj]["buttons"]
-            if isinstance(markup_obj, str)
-            else markup_obj
-        )
-
-        map_ = self._normalize_markup(map_)
-
+    def _prepare_buttons(self, map_):
         setup_callbacks = False
 
         for row in map_:
@@ -124,6 +105,63 @@ class Utils(InlineUnit):
                     button["_input_title_cycle"] = random.choice(
                         ("ABXY", "↑↓←→")
                     )
+
+        return setup_callbacks
+
+    def _rich_controls(self, markup):
+        rows = self._validate_markup(markup) or []
+        rows = [[dict(button) for button in row] for row in rows]
+        if self._prepare_buttons(rows) is None:
+            raise ValueError("Invalid Rich button")
+        blocks = []
+        for row in rows:
+            items = []
+            for button in row:
+                options = {"style": self._get_button_style(button)}
+                if "callback" in button:
+                    options["data"] = button["_callback_data"]
+                elif "input" in button:
+                    options.update(query=button["_switch_query"] + " ", current_chat=True)
+                elif "url" in button and utils.check_url(button["url"]):
+                    options["url"] = button["url"]
+                elif "copy" in button:
+                    options["copy_text"] = button["copy"]
+                elif "data" in button:
+                    options["data"] = button["data"]
+                elif "web_app" in button:
+                    options["web_app"] = button["web_app"]
+                elif "switch_inline_query_current_chat" in button:
+                    options.update(query=button["switch_inline_query_current_chat"], current_chat=True)
+                elif "switch_inline_query" in button:
+                    options["query"] = button["switch_inline_query"]
+                items.append(str(utils.button(str(button["text"]), **options)))
+            for group in utils.chunks(items, 8):
+                blocks.append('<tg-button-row align="center">' + "".join(group) + "</tg-button-row>")
+        return "".join(blocks), rows
+
+    def _generate_markup(
+        self: "InlineManager",
+        markup_obj: FerokuReplyMarkup | str | None,
+    ) -> list[list[typing.Any]] | None:
+        if not markup_obj:
+            return None
+
+        if hasattr(markup_obj, "SUBCLASS_OF_ID"):
+            return markup_obj
+
+        markup = []
+
+        map_ = (
+            self._units[markup_obj]["buttons"]
+            if isinstance(markup_obj, str)
+            else markup_obj
+        )
+
+        map_ = self._normalize_markup(map_)
+
+        setup_callbacks = self._prepare_buttons(map_)
+        if setup_callbacks is None:
+            return None
 
         for row in map_:
             line = []

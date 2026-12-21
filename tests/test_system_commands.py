@@ -153,12 +153,23 @@ class SystemCommands(unittest.IsolatedAsyncioTestCase):
                             registry.inline.form.await_args_list
                             + form.edit.await_args_list
                         ):
-                            self.assertIsNotNone(
-                                registry.inline._validate_markup(
-                                    request.kwargs.get("reply_markup")
-                                )
+                            rows = registry.inline._validate_markup(
+                                request.kwargs.get("reply_markup")
                             )
-                            for row in request.kwargs.get("reply_markup", []):
+                            self.assertIsNotNone(rows)
+                            if rows:
+                                self.assertEqual(bool(request.kwargs.get("rich_controls")), rich)
+                                if rich:
+                                    markup, prepared = registry.inline._rich_controls(rows)
+                                    self.assertIn("<tg-button-row", markup)
+                                    self.assertEqual(markup.count("<tg-button "), sum(map(len, rows)))
+                                    for group in prepared:
+                                        for item in group:
+                                            if "callback" in item:
+                                                self.assertIn(item["_callback_data"], markup)
+                                            if "input" in item:
+                                                self.assertIn(item["_switch_query"], markup)
+                            for row in rows:
                                 for button in row if isinstance(row, list) else [row]:
                                     if "handler" in button:
                                         inspect.signature(button["handler"]).bind(

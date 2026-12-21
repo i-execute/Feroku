@@ -289,6 +289,8 @@ class LocalDemo(loader.Module):
         module = Executor()
         module.tg_id = 1
         manager = MagicMock()
+        from feroku.inline.utils import Utils
+        manager._rich_controls = Utils()._rich_controls
         manager._units = {"u": {"peer_id": -1000000000123, "message_id": 25}}
         manager.bot.edit_rich_message = AsyncMock()
         form = InlineMessage(manager, "u", 22)

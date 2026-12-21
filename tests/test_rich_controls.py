@@ -1,0 +1,143 @@
+import unittest
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
+
+from telethon.tl import types
+
+from feroku import system_ui
+from feroku.inline.core import InlineManager
+from feroku.inline.tl import TelethonBot
+
+
+class RichControls(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        client = SimpleNamespace(
+            feroku_me=SimpleNamespace(premium=True),
+            dispatcher=SimpleNamespace(security=SimpleNamespace(_owner=[1])),
+        )
+        registry = SimpleNamespace(callback_handlers={}, emit_activity=MagicMock())
+        manager = InlineManager(client, {}, registry)
+        manager._me = 1
+        manager._bot_client = MagicMock()
+        manager._bot_client.edit_message = AsyncMock()
+        manager._bot = TelethonBot(manager._bot_client)
+        manager.bot._call_inline = AsyncMock()
+        self.manager = manager
+        self.module = SimpleNamespace(inline=manager, config={"rich_mode": True})
+        self.inline_id = types.InputBotInlineMessageID(1, 2, 3)
+
+        async def invoke(uid, *args, **kwargs):
+            query = SimpleNamespace(
+                query=uid, builder=SimpleNamespace(article=AsyncMock()), answer=AsyncMock()
+            )
+            await manager._form_inline_handler(query)
+            query.answer.assert_awaited_once()
+            self.assertEqual(query.builder.article.await_args.kwargs["text"], "\u2063")
+            await manager._chosen_inline_handler(
+                types.UpdateBotInlineSend(user_id=1, query=uid, id="test", msg_id=self.inline_id)
+            )
+            return SimpleNamespace(chat_id=1, id=22)
+
+        manager._invoke_unit = invoke
+
+    def request(self):
+        request = self.manager.bot._call_inline.await_args.args[1]
+        self.assertTrue(bytes(request))
+        self.assertIsNone(request.reply_markup)
+        self.assertEqual(request.id, self.inline_id)
+        return request.rich_message.html
+
+    async def test_open_click_input_and_switch_modes(self):
+        clicked = AsyncMock()
+        entered = AsyncMock()
+        rows = [
+            [{"text": "A < B", "callback": clicked, "args": (17,), "style": "primary"}],
+            [{"text": "Input", "input": "Value", "handler": entered}],
+            [{"text": "Close", "action": "close", "style": "danger"}],
+        ]
+        form = await system_ui.form(self.module, "Panel", 1, reply_markup=rows, force_me=True)
+        html = self.request()
+        self.assertEqual(html.count("<tg-button-row"), 3)
+        self.assertIn("A &lt; B", html)
+        self.assertIn('style="primary"', html)
+        self.assertIn('style="danger"', html)
+        unit = self.manager._units[form.unit_id]
+        token = unit["buttons"][0][0]["_callback_data"]
+        self.assertIn(f'data="{token}"', html)
+        self.assertFalse(self.manager._custom_map)
+        call = SimpleNamespace(
+            sender_id=1, via_inline=True, data=token.encode(), query=SimpleNamespace(msg_id=self.inline_id),
+            chat_id=None, message_id=None, id=1, answer=AsyncMock(),
+        )
+        await self.manager._callback_query_handler(call)
+        self.assertEqual(clicked.await_args.args[1], 17)
+        query = unit["buttons"][1][0]["_switch_query"]
+        self.assertIn(f'query="{query} "', html)
+        await self.manager._chosen_inline_handler(
+            types.UpdateBotInlineSend(user_id=1, query=query + " hello", id="value")
+        )
+        self.assertEqual(entered.await_args.args[1], "hello")
+        await system_ui.edit(self.module, entered.await_args.args[0], "Next", reply_markup=rows[2:])
+        self.assertNotIn(token, self.request())
+        self.assertEqual(len(unit["buttons"]), 1)
+        self.module.config["rich_mode"] = False
+        await system_ui.edit(self.module, form, "Plain", reply_markup=rows)
+        edit = self.manager._bot_client.edit_message.await_args
+        self.assertEqual(edit.args[-1], "Plain")
+        self.assertEqual(len(edit.kwargs["buttons"]), 3)
+        self.module.config["rich_mode"] = True
+        await system_ui.edit(self.module, form, "Rich", reply_markup=rows)
+        self.assertEqual(self.request().count("<tg-button-row"), 3)
+        self.assertFalse(self.manager._custom_map)
+
+    async def test_cfg_premium_and_navigation(self):
+        from feroku.Modules.Config import Config
+
+        config = Config()
+        config.inline = self.manager
+        config.allmodules = SimpleNamespace(modules=[], libraries=[])
+        config.config["cfg_emoji"] = '<tg-emoji emoji-id="5389032763510795246">X</tg-emoji>'
+        await config.inline__choose_category(1)
+        html = self.request()
+        self.assertIn(config.config["cfg_emoji"], html)
+        self.assertIn("<tg-button-row", html)
+        request = self.manager.bot._call_inline.await_args.args[1]
+        self.assertEqual(request.entities[0].document_id, 5389032763510795246)
+        unit = next(iter(self.manager._units.values()))
+        token = unit["buttons"][0][0]["_callback_data"]
+        call = SimpleNamespace(
+            sender_id=1, via_inline=True, data=token.encode(), query=SimpleNamespace(msg_id=self.inline_id),
+            chat_id=None, message_id=None, id=1, answer=AsyncMock(),
+        )
+        await self.manager._callback_query_handler(call)
+        self.assertNotIn(token, self.request())
+        self.assertIn("<tg-button-row", self.request())
+        await self.manager._callback_query_handler(call)
+        self.assertEqual(self.manager.bot._call_inline.await_count, 2)
+
+    async def test_rich_toggle_replaces_keyboard(self):
+        from feroku.Modules.Settings import Settings
+        from feroku.database import Database
+
+        settings = Settings()
+        settings.__origin__ = "<core test>"
+        settings.inline = self.manager
+        settings._db = Database(self.manager._client)
+        settings._db.save = MagicMock(return_value=True)
+        settings.allmodules = SimpleNamespace(modules=[settings])
+        await settings.rich(1)
+        unit = next(iter(self.manager._units.values()))
+        self.assertIn("Disable</tg-button>", self.request())
+        for enabled in (False, True):
+            token = unit["buttons"][0][0]["_callback_data"]
+            call = SimpleNamespace(
+                sender_id=1, via_inline=True, data=token.encode(), query=SimpleNamespace(msg_id=self.inline_id),
+                chat_id=None, message_id=None, id=1, answer=AsyncMock(),
+            )
+            await self.manager._callback_query_handler(call)
+            self.assertEqual(settings.config["rich_mode"], enabled)
+            if not enabled:
+                edit = self.manager._bot_client.edit_message.await_args
+                self.assertEqual(edit.kwargs["buttons"][0][0].text, "Enable")
+        self.assertIn("Disable</tg-button>", self.request())
+        self.assertEqual(self.manager.bot._call_inline.await_count, 2)

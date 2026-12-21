@@ -52,10 +52,18 @@ def _premium_html(text):
 
 
 async def edit(module, call, text=None, reply_markup=None, **kwargs):
-    if module.config["rich_mode"] and isinstance(call, InlineMessage) and text and not _premium_html(text):
+    if (
+        module.config["rich_mode"]
+        and isinstance(call, InlineMessage)
+        and text
+        and (reply_markup or not _premium_html(text))
+    ):
         try:
             return await call.edit(
-                rich_html=render(text), reply_markup=reply_markup, **kwargs
+                rich_html=render(text),
+                rich_controls=bool(reply_markup),
+                reply_markup=reply_markup,
+                **kwargs,
             )
         except RPCError:
             logger.debug("Rich edit rejected", exc_info=True)
@@ -73,13 +81,14 @@ async def form(module, text, message, reply_markup=None, **kwargs):
     media = any(
         kwargs.get(k) for k in ("photo", "file", "gif", "audio", "video", "location")
     )
-    if module.config["rich_mode"] and not media and not _premium_html(text):
+    if module.config["rich_mode"] and not media and (reply_markup or not _premium_html(text)):
         try:
             result = await module.inline.form(
                 text,
                 message,
                 reply_markup=reply_markup,
                 rich_message=render(text),
+                rich_controls=bool(reply_markup),
                 **kwargs,
             )
             if result:
@@ -93,11 +102,12 @@ async def answer(module, message, response="", *, rich_message=None, **kwargs):
     if isinstance(message, InlineMessage) and isinstance(response, str):
         await edit(module, message, rich_message or response, **kwargs)
         return message
+    if module.config["rich_mode"] and kwargs.get("reply_markup") and isinstance(response, str):
+        return await form(module, rich_message or response, message, **kwargs)
     if (
         module.config["rich_mode"]
         and isinstance(response, str)
         and not kwargs.get("file")
-        and not (kwargs.get("reply_markup") and _premium_html(response))
     ):
         try:
             result = await utils.answer_with_media_fallback(

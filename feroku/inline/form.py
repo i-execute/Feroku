@@ -71,6 +71,7 @@ class Form(InlineUnit):
         location: str | None = None,
         audio: dict | str | None = None,
         rich_message: typing.Any = None,
+        rich_controls: bool = False,
         silent: bool = False,
         top_msg_id: int | None = None,
         reply_to: Message | int | None = None,
@@ -96,6 +97,9 @@ class Form(InlineUnit):
         elif markdown is not None and rich_message is not None:
             logger.error("rich_message and markdown are mutually exclusive")
             return False
+
+        if rich_controls and not isinstance(rich_message, str):
+            raise ValueError("Rich controls require an HTML message")
 
         if reply_markup is None:
             reply_markup = []
@@ -323,6 +327,7 @@ class Form(InlineUnit):
             "type": "form",
             "text": text,
             "buttons": reply_markup,
+            "rich_controls": rich_controls,
             "premium_emoji_pre_edit": needs_premium_emoji_pre_edit,
             "caller": message,
             "chat": None,
@@ -421,7 +426,7 @@ class Form(InlineUnit):
             inline_manager=self, unit_id=unit_id, inline_message_id=inline_message_id
         )
 
-        if needs_premium_emoji_pre_edit or not isinstance(
+        if rich_controls or needs_premium_emoji_pre_edit or not isinstance(
             base_reply_markup, Placeholder
         ):
             if needs_premium_emoji_pre_edit:
@@ -440,11 +445,16 @@ class Form(InlineUnit):
                     else {"rich_message": rich_message}
                 )
                 try:
-                    await self.bot.edit_rich_message(
-                        inline_message_id=inline_message_id,
-                        reply_markup=self.generate_markup(final_markup),
-                        **rich_kwargs,
-                    )
+                    if rich_controls:
+                        await msg.edit(
+                            rich_html=rich_message, rich_controls=True, reply_markup=final_markup
+                        )
+                    else:
+                        await self.bot.edit_rich_message(
+                            inline_message_id=inline_message_id,
+                            reply_markup=self.generate_markup(final_markup),
+                            **rich_kwargs,
+                        )
                     edited = True
                 except Exception:
                     logger.exception("Unable to finalize Rich form")
@@ -524,6 +534,14 @@ class Form(InlineUnit):
             inline_query.answer = answer_with_caption_position
         try:
             match True:
+                case _ if form.get("rich_controls"):
+                    placeholder = await inline_query.builder.article(
+                        title="Feroku",
+                        text="\u2063",
+                        buttons=self.generate_markup([[{"text": "\u00ad", "data": "\u00ad"}]]),
+                        id=utils.rand(20),
+                    )
+                    await inline_query.answer([placeholder], cache_time=0)
                 case _ if not form.get("premium_emoji_pre_edit") and any(
                     key in form for key in ("rich_message", "rich_html", "markdown")
                 ):
