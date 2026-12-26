@@ -445,34 +445,38 @@ class Events(InlineUnit):
 
             thumb = None
 
-            _help += [
-                (
-                    await inline_query.builder.article(
-                        title=self.translator.getkey("inline.command").format(name),
-                        description=doc,
-                        text=(
-                            self.translator.getkey("inline.command_msg").format(
-                                utils.escape_html(name),
-                                utils.escape_html(doc),
-                            )
-                        ),
-                        parse_mode="HTML",
-                        link_preview=False,
-                        thumb=self._web_document(thumb),
-                        buttons=self.generate_markup(
-                            {
-                                "text": self.translator.getkey("inline.run_command"),
-                                "switch_inline_query_current_chat": f"{name} ",
-                            }
-                        ),
-                        id=utils.rand(20),
-                    ),
-                    (
-                        f" <code>@{self.bot_username} {utils.escape_html(name)}</code>"
-                        f" - {utils.escape_html(doc)}\n"
-                    ),
+            doc = doc or "No docs"
+            title = self.translator.getkey("inline.command").format(name)
+            markup = self.generate_markup({
+                "text": self.translator.getkey("inline.run_command"),
+                "switch_inline_query_current_chat": f"{name} ",
+            })
+            safe_title = utils.escape_html(title)
+            safe_doc = utils.escape_html(doc)
+            if self._db.get("Settings", "GLOBAL_RICH", True):
+                article = await inline_query.rich_article(
+                    title=title,
+                    description=doc,
+                    html=f"<b>{safe_title}</b><blockquote>{safe_doc}</blockquote>",
+                    buttons=markup,
+                    id=utils.rand(20),
                 )
-            ]
+            else:
+                article = await inline_query.builder.article(
+                    title=title,
+                    description=doc,
+                    text=f"<b>{safe_title}</b>\n<blockquote expandable>{safe_doc}</blockquote>",
+                    parse_mode="HTML",
+                    link_preview=False,
+                    thumb=self._web_document(thumb),
+                    buttons=markup,
+                    id=utils.rand(20),
+                )
+            _help.append((
+                article,
+                f" <code>@{self.bot_username} {utils.escape_html(name)}</code>"
+                f" - {safe_doc}\n",
+            ))
 
         if not _help:
             await inline_query.answer(

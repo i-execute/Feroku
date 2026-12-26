@@ -177,6 +177,7 @@ class Settings(loader.Module):
         return f"<b>Rich messages</b>\n<blockquote>{state}</blockquote>", [buttons]
 
     async def _toggle_rich(self, call, enabled):
+        self.set("GLOBAL_RICH", bool(enabled))
         for module, key in self._rich_options():
             module.config[key] = enabled
             module.pointer("__config__", {})[key] = enabled
