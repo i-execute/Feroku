@@ -1,0 +1,10 @@
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /Storage
+    target-branch: develop
+    schedule:
+      interval: cron
+      cronjob: "0 6 * * *"
+      timezone: Etc/UTC
+    open-pull-requests-limit: 10
