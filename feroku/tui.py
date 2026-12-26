@@ -71,6 +71,7 @@ def service(action):
     except FileNotFoundError:
         if action not in ("start", "restart"):
             return "unavailable"
+    (ROOT / "sessions").mkdir(mode=0o700, parents=True, exist_ok=True)
     with (ROOT / "feroku.log").open("a") as log:
         proc = subprocess.Popen(
             [sys.executable, "-m", "feroku"],
@@ -109,9 +110,9 @@ def choose(screen, title, rows, status, note=""):
             line(
                 y,
                 ((" > " if active else "   ") + label).ljust(width),
-                curses.A_REVERSE | curses.A_BOLD if active else 0,
+                curses.color_pair(2) | curses.A_BOLD if active else 0,
             )
-            line(y + 1, "   " + hint, curses.A_DIM)
+            line(y + 1, "   " + hint, curses.color_pair(3))
         line(height - 4, note, accent)
         line(height - 3, "─" * width, accent)
         line(height - 2, "Up/Down  Move     Enter  Select     Esc  Back")
@@ -132,7 +133,14 @@ def dashboard(screen):
         curses.curs_set(0)
         curses.start_color()
         curses.use_default_colors()
-        curses.init_pair(1, curses.COLOR_CYAN, -1)
+        if curses.COLORS >= 256:
+            curses.init_pair(1, 147, -1)
+            curses.init_pair(2, 231, 60)
+            curses.init_pair(3, 110, -1)
+        else:
+            curses.init_pair(1, curses.COLOR_CYAN, -1)
+            curses.init_pair(2, curses.COLOR_WHITE, curses.COLOR_BLUE)
+            curses.init_pair(3, curses.COLOR_CYAN, -1)
     note = ""
     while True:
         try:
@@ -191,8 +199,6 @@ def dashboard(screen):
             note = (
                 str(error).splitlines()[0][:75] if str(error) else "Service unavailable"
             )
-            if isinstance(error, subprocess.TimeoutExpired):
-                raise
 
 
 def main():
@@ -203,7 +209,7 @@ def main():
     if not all(
         config.get(key) for key in ("bot_token", "api_id", "api_hash", "owner_id")
     ):
-        print("\033[1;36mFEROKU   /   Welcome to Feroku Userbot\033[0m")
+        print("\033[1;38;5;147mFEROKU   /   Welcome to Feroku Userbot\033[0m")
         print("Bot token   >   API ID and hash   >   Telegram authorization\n")
         os.execv(sys.executable, [sys.executable, "-m", "feroku"])
     curses.wrapper(dashboard)

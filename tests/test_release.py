@@ -13,6 +13,20 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
                 "".join(_input_title_symbol(i, cycle) for i in range(1, 9)), cycle * 2
             )
 
+    def test_tui_creates_sessions_before_starting_service(self):
+        import tempfile
+        from pathlib import Path
+        from feroku import tui
+
+        with tempfile.TemporaryDirectory() as root:
+            with patch.object(tui, "ROOT", Path(root)), patch.object(
+                tui, "detached_pid", return_value=None
+            ), patch.object(tui.subprocess, "run", side_effect=FileNotFoundError), patch.object(
+                tui.subprocess, "Popen", return_value=SimpleNamespace(pid=1234)
+            ):
+                self.assertEqual(tui.service("start"), "Started (PID 1234)")
+                self.assertEqual((Path(root) / "sessions/.daemon.pid").read_text(), "1234")
+
     def test_sudo_reply_identity(self):
         from feroku.Modules.Executor import Executor
 
