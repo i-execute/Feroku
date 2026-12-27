@@ -4,6 +4,8 @@ import json
 import os
 import signal
 import subprocess
+import threading
+import re
 import sys
 import time
 from pathlib import Path
@@ -113,6 +115,74 @@ def diagnostic(lines):
     return ""
 
 
+def new_log_lines(previous, current):
+    for count in range(min(len(previous), len(current)), 0, -1):
+        if previous[-count:] == current[:count]:
+            return current[count:]
+    return current if previous != current else []
+
+
+def recovery_state(status, lines):
+    if status in ("failed", "inactive", "unavailable"):
+        return "failed", f"Service status: {status}"
+    for line in reversed(lines):
+        if re.search(r"\bFeroku \d+\.\d+\.\d+", line):
+            return "ready", "Startup completed. Check Recent logs for details"
+        issue = diagnostic([line])
+        if issue:
+            return "warning", issue
+    return "waiting", f"Service: {status}. Waiting for startup"
+
+
+def recover(screen, timeout=180):
+    before = recent_logs()
+    result = {}
+
+    def restart_service():
+        try:
+            result["message"] = service("restart")
+        except (OSError, subprocess.SubprocessError) as error:
+            result["error"] = str(error).splitlines()[0] or type(error).__name__
+
+    thread = threading.Thread(target=restart_service, daemon=True)
+    thread.start()
+    deadline = time.monotonic() + timeout
+    lines = []
+    state, message = "waiting", "Restarting service"
+    screen.timeout(1000)
+    try:
+        while True:
+            screen.erase()
+            height, width = screen.getmaxyx()
+            with contextlib.suppress(curses.error):
+                screen.addnstr(1, 1, "FEROKU / RECOVERY", max(0, width - 2), curses.color_pair(1) | curses.A_BOLD)
+                screen.addnstr(3, 1, message, max(0, width - 2))
+                for row, line in enumerate(lines[-max(0, height - 7):], 5):
+                    if row >= height - 2:
+                        break
+                    screen.addnstr(row, 1, line.rstrip().replace("\t", " "), max(0, width - 2))
+                screen.addnstr(height - 1, 1, "q back", max(0, width - 2))
+            screen.refresh()
+            key = screen.getch()
+            if key in (27, ord("q")):
+                return message
+            if "error" in result:
+                return f"Restart failed: {result['error']}"
+            if not thread.is_alive():
+                try:
+                    status = service("is-active")
+                    lines = new_log_lines(before, recent_logs())
+                    state, message = recovery_state(status, lines)
+                except (OSError, subprocess.SubprocessError) as error:
+                    return f"Status check failed: {type(error).__name__}"
+                if state in ("failed", "ready"):
+                    return message
+            if time.monotonic() >= deadline:
+                return "Startup not confirmed. Open Recent logs"
+    finally:
+        screen.timeout(-1)
+
+
 def show_logs(screen):
     lines = recent_logs()
     offset = len(lines)
@@ -208,7 +278,7 @@ def dashboard(screen):
                         "Installed modules",
                         "View local sources or remove one and restart",
                     ),
-                    ("Restart", "Reload the userbot from disk"),
+                    ("Restart and check", "Restart and watch startup status"),
                     ("Start", "Launch the background service"),
                     ("Stop", "Keep sessions and settings"),
                     ("Refresh", "Check service status"),
@@ -249,9 +319,11 @@ def dashboard(screen):
                     target.mkdir(mode=0o700, exist_ok=True)
                     path.rename(target / f"{path.name}.{time.time_ns()}")
                     note = service("restart")
-            elif choice in (1, 2, 3):
-                note = service(("restart", "start", "stop")[choice - 1])
-                if choice in (1, 2):
+            elif choice == 1:
+                note = recover(screen)
+            elif choice in (2, 3):
+                note = service(("start", "stop")[choice - 2])
+                if choice == 2:
                     note = diagnostic(recent_logs()) or note
             elif choice == 5:
                 show_logs(screen)

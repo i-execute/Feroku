@@ -41,6 +41,18 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(tui.diagnostic(["started"]), "")
         self.assertIn("Telegram", tui.diagnostic(["Too many messages had to be ignored consecutively"]))
 
+    def test_tui_recovery_uses_only_new_logs_and_checks_readiness(self):
+        from feroku import tui
+
+        previous = ["old", "failure"]
+        current = ["failure", "Feroku 3.0.0 #1234567 (Up-to-date)"]
+        lines = tui.new_log_lines(previous, current)
+        self.assertEqual(lines, ["Feroku 3.0.0 #1234567 (Up-to-date)"])
+        self.assertEqual(tui.recovery_state("active", lines)[0], "ready")
+        self.assertEqual(tui.recovery_state("active", ["connecting"])[0], "waiting")
+        self.assertEqual(tui.recovery_state("failed", lines)[0], "failed")
+        self.assertEqual(tui.recovery_state("active", ["Bot token validation failed: errno=111"])[0], "warning")
+
     def test_sudo_reply_identity(self):
         from feroku.Modules.Executor import Executor
 
