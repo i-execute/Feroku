@@ -89,7 +89,7 @@ class Installer(loader.Module):
         "dlmall_progress": "<b>Downloading {}/{}</b>\n<blockquote>{}</blockquote>",
         "dlmall_installing": "<b>Installing {}/{}</b>",
         "dlmall_failed": "<b>Installed {} of {} modules.</b>\n<blockquote>Stopped at {}.</blockquote>",
-        "dlmall_done": "<code>Installed {} modules.</code>",
+        "dlmall_done": "<b>Installed {} modules.</b>",
         "repositories": "<b>Select a modules repository</b>\n<blockquote>Repositories: {}</blockquote>",
         "repository_modules": "<b>Modules in</b> <code>{}</code>\n<blockquote>Total modules: {}</blockquote>",
         "repository_failed": "<b>Could not read modules from</b> <code>{}</code>",
@@ -595,7 +595,6 @@ class Installer(loader.Module):
             text = self.strings["dlmall_done"].format(total) if total else self.strings["no_module"]
         await system_ui.edit(self, call,
             text,
-            copy_buttons=True,
             reply_markup=[
                 [
                     {

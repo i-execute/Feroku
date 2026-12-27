@@ -222,7 +222,11 @@ class SystemCommands(unittest.IsolatedAsyncioTestCase):
         ):
             await installer._inline__install_all(call, "https://example.org/modules")
         check.assert_awaited_once()
-        self.assertIn('type="copy_text" text="Installed 1 modules."', call.edit.await_args.kwargs["rich_html"])
+        self.assertIn("Installed 1 modules.", call.edit.await_args.kwargs["rich_html"])
+        button = call.edit.await_args.kwargs["reply_markup"][0][0]
+        self.assertEqual(button["style"], "danger")
+        self.assertTrue(button["text_button"])
+        self.assertEqual(button["action"], "close")
 
     async def test_module_cards(self):
         import tempfile
