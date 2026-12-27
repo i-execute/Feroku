@@ -29,6 +29,7 @@ except ImportError:
 from telethon.errors import (
     ApiIdInvalidError,
     AuthKeyDuplicatedError,
+    RPCError,
 )
 from telethon.errors.rpcbaseerrors import UnauthorizedError
 from telethon.network.connection import (
@@ -735,7 +736,26 @@ class Feroku:
                 )
                 msg_text, entities = await bot._parse_message_text(text, "html")
                 if handler.mod.config["RICH_LOGS"]:
-                    await handler._send_log(msg_text, message_thread_id)
+                    rich_bot = handler.mod.inline.bot
+                    try:
+                        await rich_bot.send_rich_message(
+                            log_chat_id,
+                            html=f'<figure><img src="{FEROKU_IMAGE_URL}"/></figure>{text}',
+                            message_thread_id=message_thread_id,
+                            disable_notification=True,
+                        )
+                    except RPCError as error:
+                        if getattr(error, "message", None) not in {
+                            "RICH_MESSAGE_PHOTO_NO_MEDIA_FOUND",
+                            "EXTERNAL_MEDIA_NOT_SUPPORTED",
+                        }:
+                            raise
+                        await rich_bot.send_rich_message(
+                            log_chat_id,
+                            html=text,
+                            message_thread_id=message_thread_id,
+                            disable_notification=True,
+                        )
                 else:
                     msg = await bot.send_message(
                         log_chat_id,

@@ -19,12 +19,16 @@ class StartupTests(unittest.IsolatedAsyncioTestCase):
         handler = MagicMock()
         handler.mod.config = {"RICH_LOGS": True}
         handler.get_logs_topic_id = AsyncMock(return_value=42)
-        handler._send_log = AsyncMock()
+        handler.mod.inline.bot.send_rich_message = AsyncMock()
         with TemporaryDirectory() as root, patch.object(main, "BASE_PATH", root), patch.object(
             main.logging, "getLogger", return_value=SimpleNamespace(handlers=[handler])
         ):
             await main.Feroku._badge(SimpleNamespace(omit_log=True), client)
-        handler._send_log.assert_awaited_once_with("started", 42)
+        rich = handler.mod.inline.bot.send_rich_message
+        rich.assert_awaited_once()
+        self.assertIn(main.FEROKU_IMAGE_URL, rich.await_args.kwargs["html"])
+        self.assertIn("started!", rich.await_args.kwargs["html"])
+        self.assertEqual(rich.await_args.kwargs["message_thread_id"], 42)
         html = parse.await_args.args[0]
         self.assertIn("started!", html)
         self.assertIn("&lt;", html)
