@@ -134,7 +134,14 @@ class Utils(InlineUnit):
                     options.update(query=button["switch_inline_query_current_chat"], current_chat=True)
                 elif "switch_inline_query" in button:
                     options["query"] = button["switch_inline_query"]
-                items.append(str(utils.button(str(button["text"]), **options)))
+                item = str(utils.button(str(button["text"]), **options))
+                if button.get("text_button"):
+                    if items:
+                        blocks.append('<tg-button-row align="center">' + "".join(items) + "</tg-button-row>")
+                        items = []
+                    blocks.append("<p>" + item + "</p>")
+                else:
+                    items.append(item)
             for group in utils.chunks(items, 8):
                 blocks.append('<tg-button-row align="center">' + "".join(group) + "</tg-button-row>")
         return "".join(blocks), rows

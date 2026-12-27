@@ -600,7 +600,8 @@ class Installer(loader.Module):
                     {
                         "text": self.strings["close"],
                         "action": "close",
-                        "style": "primary",
+                        "style": "danger",
+                        "text_button": True,
                     }
                 ]
             ],

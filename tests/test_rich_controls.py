@@ -58,6 +58,17 @@ class RichControls(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(request.id, self.inline_id)
         return request.rich_message.html
 
+    def test_text_button_renders_inline_and_keeps_callback(self):
+        markup = [[{"text": "Close", "action": "close", "style": "danger", "text_button": True}]]
+        html, buttons = self.manager._rich_controls(markup)
+        self.assertIn('<p><tg-button', html)
+        self.assertIn('style="danger"', html)
+        self.assertNotIn('<tg-button-row', html)
+        self.assertTrue(callable(buttons[0][0]["callback"]))
+        self.assertIn(buttons[0][0]["_callback_data"], html)
+        standard = self.manager.generate_markup(markup)
+        self.assertEqual(standard[0][0].text, "Close")
+
     async def test_private_input_results(self):
         button = {"input": "Value", "_switch_query": "key"}
         self.manager._units["test"] = {"buttons": [[button]]}
