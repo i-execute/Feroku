@@ -7,6 +7,7 @@ import asyncio
 import collections
 import contextlib
 import importlib
+import io
 import json
 import logging
 import os
@@ -36,7 +37,8 @@ from telethon.network.connection import (
     ConnectionTcpFull,
 )
 from telethon.sessions import SQLiteSession
-from telethon.tl.functions.messages import EditMessageRequest
+from telethon.tl import types
+from telethon.tl.functions.messages import EditMessageRequest, UploadMediaRequest
 from telethon.tl.types import InputMediaWebPage
 
 from . import database, loader, utils
@@ -737,25 +739,38 @@ class Feroku:
                 msg_text, entities = await bot._parse_message_text(text, "html")
                 if handler.mod.config["RICH_LOGS"]:
                     rich_bot = handler.mod.inline.bot
+                    blocks = [types.PageBlockBlockquote(
+                        types.TextPlain(msg_text), types.TextEmpty()
+                    )]
+                    photos = None
                     try:
-                        await rich_bot.send_rich_message(
-                            log_chat_id,
-                            html=f'<figure><img src="{FEROKU_IMAGE_URL}"/></figure>{text}',
-                            message_thread_id=message_thread_id,
-                            disable_notification=True,
-                        )
-                    except RPCError as error:
-                        if getattr(error, "message", None) not in {
-                            "RICH_MESSAGE_PHOTO_NO_MEDIA_FOUND",
-                            "EXTERNAL_MEDIA_NOT_SUPPORTED",
-                        }:
-                            raise
-                        await rich_bot.send_rich_message(
-                            log_chat_id,
-                            html=text,
-                            message_thread_id=message_thread_id,
-                            disable_notification=True,
-                        )
+                        timeout = aiohttp.ClientTimeout(total=10)
+                        async with aiohttp.ClientSession(timeout=timeout) as session:
+                            async with session.get(FEROKU_IMAGE_URL) as response:
+                                response.raise_for_status()
+                                data = await response.content.read(5 * 1024 * 1024 + 1)
+                        if len(data) > 5 * 1024 * 1024:
+                            raise ValueError("Startup image is too large")
+                        image = io.BytesIO(data)
+                        image.name = "Feroku.png"
+                        uploaded = await bot.upload_file(image)
+                        peer = await bot.get_input_entity(log_chat_id)
+                        media = await bot(UploadMediaRequest(
+                            peer=peer, media=types.InputMediaUploadedPhoto(uploaded)
+                        ))
+                        photo = media.photo
+                        photos = [types.InputPhoto(photo.id, photo.access_hash, photo.file_reference)]
+                        blocks.insert(0, types.PageBlockPhoto(
+                            photo.id, types.PageCaption(types.TextEmpty(), types.TextEmpty())
+                        ))
+                    except (aiohttp.ClientError, asyncio.TimeoutError, RPCError, OSError, ValueError, AttributeError) as error:
+                        logging.warning("Failed to upload startup image: %s", error)
+                    await rich_bot.send_rich_message(
+                        log_chat_id,
+                        rich_message=types.InputRichMessage(blocks, photos=photos, noautolink=True),
+                        message_thread_id=message_thread_id,
+                        disable_notification=True,
+                    )
                 else:
                     msg = await bot.send_message(
                         log_chat_id,
