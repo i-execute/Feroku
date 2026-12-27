@@ -69,6 +69,15 @@ class RichControls(unittest.IsolatedAsyncioTestCase):
         standard = self.manager.generate_markup(markup)
         self.assertEqual(standard[0][0].text, "Close")
 
+    def test_adjacent_text_buttons_share_a_paragraph(self):
+        html, buttons = self.manager._rich_controls([[
+            {"text": "Back", "callback": lambda call: None, "text_button": True},
+            {"text": "Close", "action": "close", "style": "danger", "text_button": True},
+        ]])
+        self.assertEqual(html.count("<p>"), 1)
+        self.assertNotIn("<tg-button-row", html)
+        self.assertEqual(len(buttons[0]), 2)
+
     async def test_private_input_results(self):
         button = {"input": "Value", "_switch_query": "key"}
         self.manager._units["test"] = {"buttons": [[button]]}
@@ -166,7 +175,7 @@ class RichControls(unittest.IsolatedAsyncioTestCase):
         )
         await self.manager._callback_query_handler(call)
         self.assertNotIn(token, self.request())
-        self.assertIn("<tg-button-row", self.request())
+        self.assertIn("<tg-button", self.request())
         await self.manager._callback_query_handler(call)
         self.assertEqual(self.manager.bot._call_inline.await_count, 2)
         call.data = unit["buttons"][-1][0]["_callback_data"].encode()

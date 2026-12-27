@@ -116,6 +116,7 @@ class Utils(InlineUnit):
         blocks = []
         for row in rows:
             items = []
+            mode = None
             for button in row:
                 options = {"style": self._get_button_style(button)}
                 if "callback" in button:
@@ -134,17 +135,24 @@ class Utils(InlineUnit):
                     options.update(query=button["switch_inline_query_current_chat"], current_chat=True)
                 elif "switch_inline_query" in button:
                     options["query"] = button["switch_inline_query"]
-                item = str(utils.button(str(button["text"]), **options))
-                if button.get("text_button"):
-                    if items:
-                        blocks.append('<tg-button-row align="center">' + "".join(items) + "</tg-button-row>")
-                        items = []
-                    blocks.append("<p>" + item + "</p>")
-                else:
-                    items.append(item)
-            for group in utils.chunks(items, 8):
-                blocks.append('<tg-button-row align="center">' + "".join(group) + "</tg-button-row>")
+                text_mode = bool(button.get("text_button"))
+                if items and mode != text_mode:
+                    blocks.extend(self._render_rich_button_group(items, mode))
+                    items = []
+                mode = text_mode
+                items.append(str(utils.button(str(button["text"]), **options)))
+            if items:
+                blocks.extend(self._render_rich_button_group(items, mode))
         return "".join(blocks), rows
+
+    @staticmethod
+    def _render_rich_button_group(items, text_mode):
+        if text_mode:
+            return ["<p>" + " ".join(items) + "</p>"]
+        return [
+            '<tg-button-row align="center">' + "".join(group) + "</tg-button-row>"
+            for group in utils.chunks(items, 8)
+        ]
 
     def _generate_markup(
         self: "InlineManager",

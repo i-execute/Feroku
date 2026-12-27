@@ -161,7 +161,7 @@ class SystemCommands(unittest.IsolatedAsyncioTestCase):
                                 self.assertEqual(bool(request.kwargs.get("rich_controls")), rich)
                                 if rich:
                                     markup, prepared = registry.inline._rich_controls(rows)
-                                    self.assertIn("<tg-button-row", markup)
+                                    self.assertIn("<tg-button", markup)
                                     self.assertEqual(markup.count("<tg-button "), sum(map(len, rows)))
                                     for group in prepared:
                                         for item in group:
@@ -222,7 +222,7 @@ class SystemCommands(unittest.IsolatedAsyncioTestCase):
         ):
             await installer._inline__install_all(call, "https://example.org/modules")
         check.assert_awaited_once()
-        self.assertIn("Installed 1", call.edit.await_args.kwargs["rich_html"])
+        self.assertIn('type="copy_text" text="1"', call.edit.await_args.kwargs["rich_html"])
 
     async def test_module_cards(self):
         import tempfile

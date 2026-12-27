@@ -89,7 +89,7 @@ class Installer(loader.Module):
         "dlmall_progress": "<b>Downloading {}/{}</b>\n<blockquote>{}</blockquote>",
         "dlmall_installing": "<b>Installing {}/{}</b>",
         "dlmall_failed": "<b>Installed {} of {} modules.</b>\n<blockquote>Stopped at {}.</blockquote>",
-        "dlmall_done": "<b>Installed {} modules.</b>",
+        "dlmall_done": "<b>Installed <code>{}</code> modules.</b>",
         "repositories": "<b>Select a modules repository</b>\n<blockquote>Repositories: {}</blockquote>",
         "repository_modules": "<b>Modules in</b> <code>{}</code>\n<blockquote>Total modules: {}</blockquote>",
         "repository_failed": "<b>Could not read modules from</b> <code>{}</code>",
@@ -360,7 +360,8 @@ class Installer(loader.Module):
                 {
                     "text": self.strings["close"],
                     "action": "close",
-                    "style": "primary",
+                    "text_button": True,
+                    "style": "danger",
                 }
             ]
         )
@@ -434,6 +435,7 @@ class Installer(loader.Module):
                 [
                     {
                         "text": self.strings["back"],
+                        "text_button": True,
                         "callback": self._inline__repositories,
                         "args": (self._repositories().index(repo) // 3,),
                         "style": "primary",
@@ -441,7 +443,8 @@ class Installer(loader.Module):
                     {
                         "text": self.strings["close"],
                         "action": "close",
-                        "style": "primary",
+                        "text_button": True,
+                        "style": "danger",
                     },
                 ],
             ]
@@ -595,6 +598,7 @@ class Installer(loader.Module):
             text = self.strings["dlmall_done"].format(total) if total else self.strings["no_module"]
         await system_ui.edit(self, call,
             text,
+            copy_buttons=True,
             reply_markup=[
                 [
                     {
@@ -1243,7 +1247,8 @@ class Installer(loader.Module):
                             [
                                 {
                                     "text": self.strings["cancel"],
-                                    "action": "close", "style": "primary",
+                                    "action": "close", "style": "danger",
+                                    "text_button": True,
                                 }
                             ]
                         ],
@@ -1273,7 +1278,7 @@ class Installer(loader.Module):
                 ("Keep data", False, "primary"),
                 ("Erase module data", True, "danger"),
             )
-        ] + [[{"text": "Cancel", "action": "close"}]]
+        ] + [[{"text": "Cancel", "action": "close", "style": "danger", "text_button": True}]]
 
     async def _finish_unload(self, call: InlineCall, modules, clear):
         await system_ui.edit(self, call, "<b>Started unloading</b>", reply_markup=[])
@@ -1427,7 +1432,8 @@ class Installer(loader.Module):
                 {
                     "text": self.strings["cancel"],
                     "action": "close",
-                    "style": "primary",
+                    "text_button": True,
+                    "style": "danger",
                 },
             ],
         )
