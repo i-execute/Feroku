@@ -187,7 +187,6 @@ class Security(loader.Module):
                     {
                         "text": self.strings["close"],
                         "action": "close",
-                        "text_button": True,
                         "style": "danger",
                     }
                 ]
@@ -250,7 +249,6 @@ class Security(loader.Module):
                     {
                         "text": self.strings["close"],
                         "action": "close",
-                        "text_button": True,
                         "style": "danger",
                     }
                 ],
@@ -320,7 +318,6 @@ class Security(loader.Module):
             [
                 {
                     "text": self.strings["back"],
-                    "text_button": True,
                     "callback": self._show,
                     "args": (page,),
                     "style": "primary",
@@ -328,7 +325,6 @@ class Security(loader.Module):
                 {
                     "text": self.strings["close"],
                     "action": "close",
-                    "text_button": True,
                     "style": "danger",
                 },
             ]
@@ -419,7 +415,6 @@ class Security(loader.Module):
                 {
                     "text": self.strings["cancel"],
                     "action": "close",
-                    "text_button": True,
                     "style": "danger",
                 },
             ]

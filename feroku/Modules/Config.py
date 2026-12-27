@@ -246,7 +246,6 @@ class Config(loader.Module):
                 [
                     {
                         "text": self.strings["back_btn"],
-                        "text_button": True,
                         "callback": self.inline__configure,
                         "args": (mod,),
                         "style": "primary",
@@ -255,8 +254,7 @@ class Config(loader.Module):
                     {
                         "text": self.strings["close_btn"],
                         "action": "close",
-                        "text_button": True,
-                        "style": "danger",
+                        "style": "primary",
                     },
                 ]
             ],
@@ -285,7 +283,6 @@ class Config(loader.Module):
                 [
                     {
                         "text": self.strings["back_btn"],
-                        "text_button": True,
                         "callback": self.inline__configure,
                         "args": (mod,),
                         "style": "primary",
@@ -294,8 +291,7 @@ class Config(loader.Module):
                     {
                         "text": self.strings["close_btn"],
                         "action": "close",
-                        "text_button": True,
-                        "style": "danger",
+                        "style": "primary",
                     },
                 ]
             ],
@@ -399,7 +395,6 @@ class Config(loader.Module):
             [
                 {
                     "text": self.strings["back_btn"],
-                    "text_button": True,
                     "callback": self.inline__configure,
                     "args": (mod,),
                     "style": "primary",
@@ -408,8 +403,7 @@ class Config(loader.Module):
                 {
                     "text": self.strings["close_btn"],
                     "action": "close",
-                    "text_button": True,
-                    "style": "danger",
+                    "style": "primary",
                 },
             ],
         ]
@@ -457,7 +451,6 @@ class Config(loader.Module):
                 [
                     {
                         "text": self.strings["back_btn"],
-                        "text_button": True,
                         "callback": self.inline__configure,
                         "args": (mod,),
                         "style": "primary",
@@ -466,8 +459,7 @@ class Config(loader.Module):
                     {
                         "text": self.strings["close_btn"],
                         "action": "close",
-                        "text_button": True,
-                        "style": "danger",
+                        "style": "primary",
                     },
                 ]
             ],
@@ -529,7 +521,6 @@ class Config(loader.Module):
                 [
                     {
                         "text": self.strings["back_btn"],
-                        "text_button": True,
                         "callback": self.inline__configure,
                         "args": (mod,),
                         "style": "primary",
@@ -538,8 +529,7 @@ class Config(loader.Module):
                     {
                         "text": self.strings["close_btn"],
                         "action": "close",
-                        "text_button": True,
-                        "style": "danger",
+                        "style": "primary",
                     },
                 ]
             ],
@@ -603,7 +593,6 @@ class Config(loader.Module):
             [
                 {
                     "text": self.strings["back_btn"],
-                    "text_button": True,
                     "callback": self.inline__configure,
                     "args": (mod,),
                     "style": "primary",
@@ -612,8 +601,7 @@ class Config(loader.Module):
                 {
                     "text": self.strings["close_btn"],
                     "action": "close",
-                    "text_button": True,
-                    "style": "danger",
+                    "style": "primary",
                 },
             ],
         ]
@@ -651,7 +639,6 @@ class Config(loader.Module):
                 [
                     {
                         "text": self.strings["back_btn"],
-                        "text_button": True,
                         "callback": self.inline__configure,
                         "args": (mod,),
                         "style": "primary",
@@ -660,8 +647,7 @@ class Config(loader.Module):
                     {
                         "text": self.strings["close_btn"],
                         "action": "close",
-                        "text_button": True,
-                        "style": "danger",
+                        "style": "primary",
                     },
                 ]
             ],
@@ -761,7 +747,6 @@ class Config(loader.Module):
             [
                 {
                     "text": self.strings["back_btn"],
-                    "text_button": True,
                     "callback": self.inline__configure,
                     "args": (mod,),
                     "style": "primary",
@@ -770,8 +755,7 @@ class Config(loader.Module):
                 {
                     "text": self.strings["close_btn"],
                     "action": "close",
-                    "text_button": True,
-                    "style": "danger",
+                    "style": "primary",
                 },
             ],
         ]
@@ -837,7 +821,6 @@ class Config(loader.Module):
             [
                 {
                     "text": self.strings["back_btn"],
-                    "text_button": True,
                     "callback": self.inline__configure,
                     "args": (mod,),
                     "style": "primary",
@@ -846,8 +829,7 @@ class Config(loader.Module):
                 {
                     "text": self.strings["close_btn"],
                     "action": "close",
-                    "text_button": True,
-                    "style": "danger",
+                    "style": "primary",
                 },
             ],
         ]
@@ -1034,7 +1016,6 @@ class Config(loader.Module):
                 [
                     {
                         "text": self.strings["back_btn"],
-                        "text_button": True,
                         "callback": self.inline__configure,
                         "args": (mod,),
                         "style": "primary",
@@ -1043,8 +1024,7 @@ class Config(loader.Module):
                     {
                         "text": self.strings["close_btn"],
                         "action": "close",
-                        "text_button": True,
-                        "style": "danger",
+                        "style": "primary",
                     },
                 ],
             ],
@@ -1091,8 +1071,7 @@ class Config(loader.Module):
         close_btn = {
             "text": self.strings["close_btn"],
             "action": "close",
-            "text_button": True,
-            "style": "danger",
+            "style": "primary",
         }
 
         if category is not None:
@@ -1409,8 +1388,7 @@ class Config(loader.Module):
                     {
                         "text": self.strings["close_btn"],
                         "action": "close",
-                        "text_button": True,
-                        "style": "danger",
+                        "style": "primary",
                     }
                 ],
             ],
@@ -1472,15 +1450,13 @@ class Config(loader.Module):
                 [
                     {
                         "text": self.strings["back_btn"],
-                        "text_button": True,
                         "callback": self.inline__choose_category,
                         "style": "primary",
                     },
                     {
                         "text": self.strings["close_btn"],
                         "action": "close",
-                        "text_button": True,
-                        "style": "danger",
+                        "style": "primary",
                     },
                 ]
             ],
@@ -1537,15 +1513,13 @@ class Config(loader.Module):
             [
                 {
                     "text": self.strings["back_btn"],
-                    "text_button": True,
                     "callback": self.inline__choose_category,
                     "style": "primary",
                 },
                 {
                     "text": self.strings["close_btn"],
                     "action": "close",
-                    "text_button": True,
-                    "style": "danger",
+                    "style": "primary",
                 },
             ]
         ]

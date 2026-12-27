@@ -360,8 +360,7 @@ class Installer(loader.Module):
                 {
                     "text": self.strings["close"],
                     "action": "close",
-                    "text_button": True,
-                    "style": "danger",
+                    "style": "primary",
                 }
             ]
         )
@@ -435,7 +434,6 @@ class Installer(loader.Module):
                 [
                     {
                         "text": self.strings["back"],
-                        "text_button": True,
                         "callback": self._inline__repositories,
                         "args": (self._repositories().index(repo) // 3,),
                         "style": "primary",
@@ -443,8 +441,7 @@ class Installer(loader.Module):
                     {
                         "text": self.strings["close"],
                         "action": "close",
-                        "text_button": True,
-                        "style": "danger",
+                        "style": "primary",
                     },
                 ],
             ]
@@ -1247,8 +1244,7 @@ class Installer(loader.Module):
                             [
                                 {
                                     "text": self.strings["cancel"],
-                                    "action": "close", "style": "danger",
-                                    "text_button": True,
+                                    "action": "close", "style": "primary",
                                 }
                             ]
                         ],
@@ -1278,7 +1274,7 @@ class Installer(loader.Module):
                 ("Keep data", False, "primary"),
                 ("Erase module data", True, "danger"),
             )
-        ] + [[{"text": "Cancel", "action": "close", "style": "danger", "text_button": True}]]
+        ] + [[{"text": "Cancel", "action": "close"}]]
 
     async def _finish_unload(self, call: InlineCall, modules, clear):
         await system_ui.edit(self, call, "<b>Started unloading</b>", reply_markup=[])
@@ -1432,8 +1428,7 @@ class Installer(loader.Module):
                 {
                     "text": self.strings["cancel"],
                     "action": "close",
-                    "text_button": True,
-                    "style": "danger",
+                    "style": "primary",
                 },
             ],
         )

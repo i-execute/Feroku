@@ -161,7 +161,7 @@ class SystemCommands(unittest.IsolatedAsyncioTestCase):
                                 self.assertEqual(bool(request.kwargs.get("rich_controls")), rich)
                                 if rich:
                                     markup, prepared = registry.inline._rich_controls(rows)
-                                    self.assertIn("<tg-button", markup)
+                                    self.assertIn("<tg-button-row", markup)
                                     self.assertEqual(markup.count("<tg-button "), sum(map(len, rows)))
                                     for group in prepared:
                                         for item in group:
