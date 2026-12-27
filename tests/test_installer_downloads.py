@@ -20,6 +20,21 @@ def response(text, status=200):
 
 
 class InstallerDownloads(unittest.IsolatedAsyncioTestCase):
+    def test_module_list_grid_and_pagination(self):
+        installer = Installer()
+        installer.config["MODULE_REPOSITORIES"] = [REPO]
+        entries = [{"name": f"Module{i}", "url": f"https://example/{i}.py"} for i in range(32)]
+        _, first = installer._modules_markup(REPO, entries, 0)
+        self.assertEqual([len(row) for row in first[:5]], [3, 3, 3, 3, 3])
+        self.assertEqual(first[0][0]["args"], (REPO, "Module0", "https://example/0.py", 0))
+        self.assertEqual(first[5][0]["text"], "1/3")
+        self.assertEqual(first[5][1]["args"], (REPO, 1))
+        _, last = installer._modules_markup(REPO, entries, 99)
+        self.assertEqual([button["text"] for button in last[0]], ["Module30", "Module31"])
+        self.assertEqual(last[1][1]["text"], "3/3")
+        self.assertEqual(last[0][0]["args"][-1], 2)
+        self.assertEqual(last[-2][0]["callback"], installer._inline__install_all)
+
     async def test_direct_install_resolves_each_time_and_retains_origin(self):
         installer = Installer()
         installer.load_module = AsyncMock(return_value=True)

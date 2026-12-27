@@ -377,18 +377,18 @@ class Installer(loader.Module):
         modules: list[dict[str, str]],
         page: int,
     ) -> tuple[str, list]:
-        page, pages = self._page(page, len(modules), 5)
-        markup = [
-            [
-                {
-                    "text": module["name"][:64],
-                    "callback": self._inline__confirm_module,
-                    "args": (repo, module["name"], module["url"], page),
-                }
-            ]
-            for module in modules[page * 5 : (page + 1) * 5]
+        page_size = 15
+        page, pages = self._page(page, len(modules), page_size)
+        buttons = [
+            {
+                "text": module["name"][:64],
+                "callback": self._inline__confirm_module,
+                "args": (repo, module["name"], module["url"], page),
+            }
+            for module in modules[page * page_size : (page + 1) * page_size]
         ]
-        if len(modules) > 5:
+        markup = list(utils.chunks(buttons, 3))
+        if pages > 1:
             row = []
             if page > 0:
                 row.append(
