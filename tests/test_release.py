@@ -65,6 +65,19 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
             session.post.call_args.kwargs["json"], {"supports_inline_queries": True}
         )
 
+    async def test_token_check_logs_network_code_without_token(self):
+        import aiohttp
+        from feroku import main
+
+        token = "123456789:" + "a" * 35
+        error = aiohttp.ClientConnectorError(None, OSError(111, token))
+        with patch.object(main.aiohttp, "ClientSession", side_effect=error), self.assertLogs(level="ERROR") as captured:
+            status = await main.feroku._check_bot_token(token)
+        self.assertEqual(status, "network")
+        self.assertIn("errno=111", captured.output[0])
+        self.assertIn("ClientConnectorError", captured.output[0])
+        self.assertNotIn(token, captured.output[0])
+
     async def test_no_download_on_boot(self):
         from feroku.Modules.Installer import Installer
         from feroku.database import Database

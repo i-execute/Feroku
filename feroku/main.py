@@ -272,11 +272,13 @@ class Feroku:
         if not self._token_shape_valid(token):
             return "invalid"
         timeout = aiohttp.ClientTimeout(total=20)
+        status_code = None
         try:
             async with aiohttp.ClientSession(timeout=timeout) as session:
                 async with session.get(
                     f"https://api.telegram.org/bot{token}/getMe"
                 ) as response:
+                    status_code = response.status
                     payload = await response.json(content_type=None)
                 bot = payload.get("result") if isinstance(payload, dict) else None
                 if isinstance(bot, dict) and bot.get("is_bot") and not bot.get("supports_inline_queries"):
@@ -284,19 +286,29 @@ class Feroku:
                         f"https://api.telegram.org/bot{token}/setMySettings",
                         json={"supports_inline_queries": True},
                     ) as response:
+                        status_code = response.status
                         settings = await response.json(content_type=None)
                     if not isinstance(settings, dict) or not settings.get("ok"):
+                        logging.warning("Bot inline activation failed: HTTP %s, API code %s", status_code, settings.get("error_code") if isinstance(settings, dict) else None)
                         return "inline"
                     async with session.get(f"https://api.telegram.org/bot{token}/getMe") as response:
+                        status_code = response.status
                         payload = await response.json(content_type=None)
         except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as error:
+            cause = getattr(error, "os_error", None)
+            errno = getattr(cause, "errno", None)
+            try:
+                reason = os.strerror(errno) if isinstance(errno, int) and errno > 0 else None
+            except ValueError:
+                reason = None
             logging.error(
-                "Bot token validation request failed: %s",
-                type(error).__name__,
+                "Bot token validation failed: type=%s errno=%s reason=%s HTTP=%s",
+                type(error).__name__, errno, reason, status_code,
             )
             return "network"
         if not isinstance(payload, dict) or not payload.get("ok"):
             error_code = payload.get("error_code") if isinstance(payload, dict) else None
+            logging.warning("Bot token validation rejected: HTTP %s, API code %s", status_code, error_code)
             return "invalid" if error_code in {401, 404} else "network"
         bot = payload.get("result")
         if not isinstance(bot, dict) or not bot.get("is_bot"):
