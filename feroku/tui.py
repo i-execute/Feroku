@@ -85,6 +85,60 @@ def service(action):
     return f"Started (PID {proc.pid})"
 
 
+def recent_logs():
+    if not detached_pid():
+        try:
+            result = subprocess.run(
+                ["journalctl", "--user", "-u", UNIT, "--since", "2 minutes ago", "--no-pager", "-o", "cat", "-n", "200"],
+                capture_output=True, text=True, timeout=5,
+            )
+            if result.returncode == 0:
+                return result.stdout.splitlines()
+        except (OSError, subprocess.SubprocessError):
+            pass
+    try:
+        with (ROOT / "feroku.log").open(errors="replace") as log:
+            from collections import deque
+            return list(deque(log, maxlen=200))
+    except OSError:
+        return []
+
+
+def diagnostic(lines):
+    for line in reversed(lines):
+        if "Bot token validation failed:" in line or "Bot token validation rejected:" in line:
+            return "Recent Bot API error. Open Recent logs for details"
+        if "Too many messages had to be ignored consecutively" in line:
+            return "Recent Telegram message errors. Open Recent logs"
+    return ""
+
+
+def show_logs(screen):
+    lines = recent_logs()
+    offset = len(lines)
+    while True:
+        screen.erase()
+        height, width = screen.getmaxyx()
+        visible = max(1, height - 4)
+        offset = min(max(offset, 0), max(0, len(lines) - visible))
+        with contextlib.suppress(curses.error):
+            screen.addnstr(0, 0, "FEROKU / RECENT LOGS", max(0, width - 1), curses.color_pair(1) | curses.A_BOLD)
+            for row, line in enumerate(lines[offset:offset + visible], 1):
+                screen.addnstr(row, 0, line.rstrip().replace("\t", " "), max(0, width - 1))
+            screen.addnstr(height - 1, 0, "Up/Down scroll   r refresh   q back", max(0, width - 1))
+        screen.refresh()
+        key = screen.getch()
+        if key in (27, ord("q")):
+            return
+        if key in (curses.KEY_UP, ord("k")):
+            offset -= 1
+        elif key in (curses.KEY_DOWN, ord("j")):
+            offset += 1
+        elif key == ord("r"):
+            lines = recent_logs()
+            offset = max(0, len(lines) - visible)
+
+
 def choose(screen, title, rows, status, note=""):
     selected = 0
     while True:
@@ -145,6 +199,7 @@ def dashboard(screen):
     while True:
         try:
             status = service("is-active")
+            note = note or diagnostic(recent_logs())
             choice = choose(
                 screen,
                 "Userbot",
@@ -157,13 +212,14 @@ def dashboard(screen):
                     ("Start", "Launch the background service"),
                     ("Stop", "Keep sessions and settings"),
                     ("Refresh", "Check service status"),
+                    ("Recent logs", "View recent service output and errors"),
                     ("Exit", "Leave Feroku running"),
                 ],
                 status,
                 note,
             )
             note = ""
-            if choice in (None, 5):
+            if choice in (None, 6):
                 return
             if choice == 0:
                 files = modules()
@@ -195,6 +251,10 @@ def dashboard(screen):
                     note = service("restart")
             elif choice in (1, 2, 3):
                 note = service(("restart", "start", "stop")[choice - 1])
+                if choice in (1, 2):
+                    note = diagnostic(recent_logs()) or note
+            elif choice == 5:
+                show_logs(screen)
         except (OSError, subprocess.SubprocessError) as error:
             note = (
                 str(error).splitlines()[0][:75] if str(error) else "Service unavailable"

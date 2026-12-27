@@ -27,6 +27,20 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(tui.service("start"), "Started (PID 1234)")
                 self.assertEqual((Path(root) / "sessions/.daemon.pid").read_text(), "1234")
 
+    def test_tui_service_logs_and_diagnostics(self):
+        from feroku import tui
+
+        result = SimpleNamespace(returncode=0, stdout="startup\nBot token validation failed: errno=111\n")
+        with patch.object(tui, "detached_pid", return_value=None), patch.object(
+            tui.subprocess, "run", return_value=result
+        ) as run:
+            lines = tui.recent_logs()
+        self.assertIn("--since", run.call_args.args[0])
+        self.assertIn("errno=111", lines[-1])
+        self.assertIn("Bot API", tui.diagnostic(lines))
+        self.assertEqual(tui.diagnostic(["started"]), "")
+        self.assertIn("Telegram", tui.diagnostic(["Too many messages had to be ignored consecutively"]))
+
     def test_sudo_reply_identity(self):
         from feroku.Modules.Executor import Executor
 
