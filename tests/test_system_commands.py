@@ -227,6 +227,10 @@ class SystemCommands(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(button["style"], "danger")
         self.assertTrue(button["text_button"])
         self.assertEqual(button["action"], "close")
+        controls, _ = self.registry.inline._rich_controls([[button]])
+        rendered = call.edit.await_args.kwargs["rich_html"] + controls
+        self.assertIn("</b> <tg-button", rendered)
+        self.assertNotIn("<p>", controls)
 
     async def test_module_cards(self):
         import tempfile

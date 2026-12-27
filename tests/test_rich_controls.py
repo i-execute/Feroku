@@ -61,7 +61,8 @@ class RichControls(unittest.IsolatedAsyncioTestCase):
     def test_text_button_renders_inline_and_keeps_callback(self):
         markup = [[{"text": "Close", "action": "close", "style": "danger", "text_button": True}]]
         html, buttons = self.manager._rich_controls(markup)
-        self.assertIn('<p><tg-button', html)
+        self.assertTrue(html.startswith(' <tg-button'))
+        self.assertNotIn('<p>', html)
         self.assertIn('style="danger"', html)
         self.assertNotIn('<tg-button-row', html)
         self.assertTrue(callable(buttons[0][0]["callback"]))

@@ -139,7 +139,7 @@ class Utils(InlineUnit):
                     if items:
                         blocks.append('<tg-button-row align="center">' + "".join(items) + "</tg-button-row>")
                         items = []
-                    blocks.append("<p>" + item + "</p>")
+                    blocks.append(" " + item)
                 else:
                     items.append(item)
             for group in utils.chunks(items, 8):
