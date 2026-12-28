@@ -59,7 +59,7 @@ class SystemCommands(unittest.IsolatedAsyncioTestCase):
             await installer._inline__nuke(Mock())
         script = Path(__file__).resolve().parents[1] / "Storage" / "Nuke.sh"
         self.assertTrue(script.is_file())
-        launch.assert_called_once_with(["bash", str(script)], start_new_session=True)
+        launch.assert_called_once_with(["bash", str(script), "1"], start_new_session=True)
 
     async def test_commands(self):
         registry = self.registry

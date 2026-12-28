@@ -81,7 +81,7 @@ class Installer(loader.Module):
         "rich_commands": "Commands",
         "rich_placeholders": "Placeholders",
         "no_module": "<b>Can't download module from this link.</b>",
-        "confirm_nuke": "<b>This will fully remove the userbot: stop service, delete systemd unit and ~/Feroku.</b>",
+        "confirm_nuke": "<b>This will fully remove the userbot: stop services and tunnels, remove this installation, account module data and temporary files.</b>",
         "nuke": "Remove userbot",
         "nuking": "<b>Removing userbot...</b>",
         "dlmall_no_repo": "<b>Add at least one modules repository:</b> <code>.cfg Installer MODULE_REPOSITORIES &lt;url&gt;</code>",
@@ -1433,7 +1433,7 @@ class Installer(loader.Module):
         await system_ui.answer(self, call, self.strings["nuking"])
         await asyncio.sleep(1)
         subprocess.Popen(
-            ["bash", str(Path(utils.get_base_dir()).resolve().parent / "Storage" / "Nuke.sh")],
+            ["bash", str(Path(utils.get_base_dir()).resolve().parent / "Storage" / "Nuke.sh"), str(self.tg_id)],
             start_new_session=True,
         )
 
