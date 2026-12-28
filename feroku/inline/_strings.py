@@ -13,7 +13,7 @@ class _ServiceStrings:
         "opening_list": "<b>Opening list...</b>",
         "inline403": "<b>You can't send inline units in this chat</b>",
         "invoke_failed": "<b>Unit invoke failed! More info in logs</b>",
-        "invoke_failed_logs": "<b>Unit invoke failed!</b>\n<b>Logs:</b>\n<pre><code class=\"language-logs\">{}</code></pre>",
+        "invoke_failed_logs": "<b>Unit invoke failed!</b>\n<pre><code class=\"language-logs\">{}</code></pre>",
         "show_inline_cmds": "Show all available inline commands",
         "no_inline_cmds": "You have no available commands",
         "no_inline_cmds_msg": "<b> There are no available inline commands or you lack access to them</b>",

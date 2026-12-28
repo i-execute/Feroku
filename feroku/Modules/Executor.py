@@ -367,7 +367,7 @@ class Executor(loader.Module):
         ),
         "eval_result": (
             "\n<b>Result</b>\n"
-            "<pre><code class=\"language-python\">{}</code></pre>"
+            "<pre><code>{}</code></pre>"
         ),
         "print_outp": (
             "\n<b>Print</b>\n"

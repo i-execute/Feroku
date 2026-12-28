@@ -161,7 +161,9 @@ class Help(loader.Module):
         if isinstance(module, loader.Library):
             return await system_ui.answer(self, message, self.strings["help_lib"].format(name))
 
-        title = f"<b>Module</b> <code>{utils.escape_html(name.strip())}</code>"
+        title = utils.escape_html(name.strip())
+        if not self.config["RICH_MODE"]:
+            title = f"<b>Module</b> <code>{title}</code>"
         if hasattr(module, "__version__"):
             title += " (v" + ".".join(map(str, module.__version__)) + ")"
         description = ""
@@ -188,7 +190,7 @@ class Help(loader.Module):
         notice = self.strings["not_exact"] if not exact else ""
         if module.__origin__.startswith("<core"):
             notice += self.strings["core_notice"]
-        plain = title
+        plain = f"<b>{title}</b>" if self.config["RICH_MODE"] else title
         if description:
             plain += f'\n{self.config["DESCRIPTION_EMOJI"]} {description}'
         if lines:
@@ -280,6 +282,7 @@ class Help(loader.Module):
             await self.modhelp(message, args)
             return
 
+        rich = self.config["RICH_MODE"]
         plain_ = []
         core_ = []
         plain_empty = []
@@ -307,31 +310,18 @@ class Help(loader.Module):
                 and not placeholders
             ):
                 target = core_empty if core else plain_empty
+                label = f"{self.config['EMPTY_EMOJI']} {utils.escape_html(name)}"
                 target.append(
-                    "{} <code>{}</code>".format(
-                        self.config["EMPTY_EMOJI"],
-                        name,
-                    )
+                    f"<h3>{label}</h3>" if rich
+                    else f"{self.config['EMPTY_EMOJI']} <code>{utils.escape_html(name)}</code>"
                 )
                 continue
 
-            tmp = "{} <code>{}</code>".format(
-                self._module_emoji(mod),
-                name,
-            )
-            first = True
             commands = [
                 command_name
                 for command_name, func in mod.commands.items()
                 if await self.allmodules.check_security(message, func) or force
             ]
-
-            for command_name in commands:
-                if first:
-                    tmp += f": ( {command_name}"
-                    first = False
-                else:
-                    tmp += f" | {command_name}"
 
             if force:
                 inline_commands = list(mod.inline_handlers)
@@ -358,23 +348,25 @@ class Help(loader.Module):
                     if passed is True
                 ]
 
-            for command_name in inline_commands:
-                if first:
-                    tmp += f": ( {self.config['INLINE_EMOJI']} {command_name}"
-                    first = False
-                else:
-                    tmp += f" | {self.config['INLINE_EMOJI']} {command_name}"
+            if not (commands or inline_commands or placeholders):
+                continue
 
-            for placeholder in placeholders:
-                if first:
-                    tmp += f": ( {{{placeholder}}}"
-                    first = False
-                else:
-                    tmp += f" | {{{placeholder}}}"
-
-            if commands or inline_commands or placeholders:
-                tmp += " )"
-                (core_ if core else plain_).append(tmp)
+            icon = self._module_emoji(mod)
+            name = utils.escape_html(name)
+            inline_icon = self.config["INLINE_EMOJI"]
+            fields = ["{" + utils.escape_html(key) + "}" for key in placeholders]
+            if rich:
+                actions = [f"<code>{utils.escape_html(self.get_prefix() + cmd)}</code>" for cmd in commands]
+                actions.extend(
+                    f"{inline_icon} <code>@{utils.escape_html(self.inline.bot_username)} {utils.escape_html(cmd)}</code>"
+                    for cmd in inline_commands
+                )
+                tmp = f"<h3>{icon} {name}</h3><p>" + " ".join(actions + fields) + "</p>"
+            else:
+                actions = [utils.escape_html(cmd) for cmd in commands]
+                actions.extend(f"{inline_icon} {utils.escape_html(cmd)}" for cmd in inline_commands)
+                tmp = f"{icon} <code>{name}</code>: ( " + " | ".join(actions + fields) + " )"
+            (core_ if core else plain_).append(tmp)
 
         for collection in (plain_, core_, plain_empty, core_empty):
             collection.sort(key=str.lower)
@@ -412,7 +404,7 @@ class Help(loader.Module):
                 + reply
                 + "".join(
                     f"<details><summary>{title}</summary>"
-                    + "".join(f"<p>{item}</p>" for item in content)
+                    + "".join(content)
                     + "</details>"
                     for title, content in sections
                     if content

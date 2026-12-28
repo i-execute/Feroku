@@ -261,12 +261,13 @@ class SystemCommands(unittest.IsolatedAsyncioTestCase):
             message.message = ".help CardDemo"
             await self.registry.commands["help"](message)
             help_card = send.await_args.kwargs["rich_message"]
-            self.assertEqual(installed.replace(" <b>loaded</b>", ""), help_card)
+            self.assertIn('type="copy_text" text="CardDemo"', installed)
             self.assertTrue(help_card.startswith(
                 '<figure><img src="https://raw.githubusercontent.com/example/modules/main/card.png"/></figure>'
             ))
             self.assertIn('type="copy_text" text=".carddemo"', help_card)
-            self.assertIn('type="copy_text" text="CardDemo"', help_card)
+            self.assertIn("<h2>CardDemo", help_card)
+            self.assertNotIn('text="CardDemo"', help_card)
             self.registry.commands["help"].__self__.config["SHOW_MODULE_PREVIEW"] = False
             await self.registry.commands["help"](message)
             self.assertNotIn("<img", send.await_args.kwargs["rich_message"])

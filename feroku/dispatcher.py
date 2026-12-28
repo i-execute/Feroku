@@ -516,9 +516,14 @@ class CommandDispatcher:
                 txt = (
                     "<b> Call</b>"
                     f" <code>{utils.escape_html(message.message)}</code><b>"
-                    " failed!</b>\n\n<b> Logs:</b>\n<pre><code"
+                    " failed!</b>\n<pre><code"
                     f' class="language-logs">{utils.escape_html(exc)}</code></pre>'
                 )
+
+                if self._db.get("Settings", "GLOBAL_RICH", True):
+                    with contextlib.suppress(Exception):
+                        if await utils.answer(message, rich_message=txt):
+                            return
 
         with contextlib.suppress(Exception):
             await (message.edit if message.out else message.reply)(txt)
