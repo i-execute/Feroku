@@ -35,11 +35,22 @@ class NukeTests(unittest.TestCase):
         with patch.object(nuke, "processes", return_value={}), patch.object(
             nuke.subprocess, "run"
         ) as run:
-            run.return_value.stdout = "inactive"
+            snapshot = (
+                f"Id=arbitrary.service\nWorkingDirectory={self.site}\nTransient=yes\n\n"
+                f"Id=custom.service\nExecStart={{ path=/bin/python ; argv[]=/bin/python {self.root}/worker.py ; }}\n\n"
+                f"Id=other.service\nWorkingDirectory={self.keep}\n\n"
+                f"Id=cleanup.service\nMainPID={nuke.os.getpid()}\nWorkingDirectory={self.root}\n"
+            )
+            run.side_effect = lambda cmd, **kw: subprocess.CompletedProcess(
+                cmd, 0, snapshot if "show" in cmd else "inactive"
+            )
             nuke.cleanup(self.root, self.home, self.temp, "123")
         self.assertEqual(run.call_args.args[0], ["systemctl", "--user", "daemon-reload"])
-        self.assertEqual({c.args[0][-1] for c in run.call_args_list[:-1]},
-                         {"feroku.service", "wd-a-app.service", "wd-a-cf.service"})
+        self.assertEqual({c.args[0][-1] for c in run.call_args_list if "is-active" in c.args[0]},
+                         {"feroku.service", "wd-a-app.service", "wd-a-cf.service",
+                          "arbitrary.service", "custom.service"})
+        run.assert_any_call(["systemctl", "--user", "stop", "--", "arbitrary.service"],
+                            check=True, timeout=120)
         self.assertFalse(self.root.exists())
         self.assertFalse(self.site.exists())
         self.assertTrue(self.keep.exists())
@@ -51,7 +62,7 @@ class NukeTests(unittest.TestCase):
                          {"dev.service", "other.service"})
 
     def test_stop_failure_preserves_installation(self):
-        with patch.object(nuke.subprocess, "run", side_effect=subprocess.CalledProcessError(1, "stop")):
+        with patch.object(nuke, "live_services", return_value={}), patch.object(nuke.subprocess, "run", side_effect=subprocess.CalledProcessError(1, "stop")):
             with self.assertRaises(subprocess.CalledProcessError):
                 nuke.cleanup(self.root, self.home, self.temp, "123")
         self.assertTrue(self.root.exists())
