@@ -161,11 +161,7 @@ class Help(loader.Module):
         if isinstance(module, loader.Library):
             return await system_ui.answer(self, message, self.strings["help_lib"].format(name))
 
-        title = utils.escape_html(name.strip())
-        if not self.config["RICH_MODE"]:
-            title = f"<b>Module</b> <code>{title}</code>"
-        if hasattr(module, "__version__"):
-            title += " (v" + ".".join(map(str, module.__version__)) + ")"
+        title = system_ui.module_title(module, name, plain=not self.config["RICH_MODE"])
         description = ""
         if module.__doc__:
             description = f"<i>{utils.escape_html(inspect.getdoc(module))}</i>"

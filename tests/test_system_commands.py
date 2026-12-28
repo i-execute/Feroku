@@ -241,6 +241,7 @@ class SystemCommands(unittest.IsolatedAsyncioTestCase):
             "# meta developer: @example\n"
             "from .. import loader\n"
             "class CardDemo(loader.Module):\n"
+            "    __version__ = (1, 5, 9)\n"
             '    strings = {"name": "CardDemo"}\n'
             "    @loader.command()\n"
             "    async def carddemo(self, message):\n"
@@ -261,12 +262,12 @@ class SystemCommands(unittest.IsolatedAsyncioTestCase):
             message.message = ".help CardDemo"
             await self.registry.commands["help"](message)
             help_card = send.await_args.kwargs["rich_message"]
-            self.assertIn('type="copy_text" text="CardDemo"', installed)
+            self.assertEqual(installed, help_card)
             self.assertTrue(help_card.startswith(
                 '<figure><img src="https://raw.githubusercontent.com/example/modules/main/card.png"/></figure>'
             ))
             self.assertIn('type="copy_text" text=".carddemo"', help_card)
-            self.assertIn("<h2>CardDemo", help_card)
+            self.assertIn("<h2>CardDemo (v1.5.9)</h2>", help_card)
             self.assertNotIn('text="CardDemo"', help_card)
             self.registry.commands["help"].__self__.config["SHOW_MODULE_PREVIEW"] = False
             await self.registry.commands["help"](message)

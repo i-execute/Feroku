@@ -152,6 +152,18 @@ def module_commands(commands, inline_handlers, prefix, bot, config, undoc):
     return rows
 
 
+def module_title(module, name, *, plain=False):
+    title = utils.escape_html(name.strip())
+    if plain:
+        title = f"<b>Module</b> <code>{title}</code>"
+    version = getattr(module, "__version__", None)
+    if isinstance(version, (tuple, list)):
+        version = ".".join(map(str, version))
+    if version:
+        title += f" (v{utils.escape_html(str(version))})"
+    return title
+
+
 def module_card(
     strings, title, description, commands, placeholders, developer, banner,
     *, dependencies="", notice="",

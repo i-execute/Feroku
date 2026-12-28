@@ -1144,7 +1144,8 @@ class Installer(loader.Module):
         async def answer_loaded():
             if self.config["RICH_MODE"]:
                 card = system_ui.module_card(
-                    self.strings, title, mod_doc, modhelp, placeholders, developer,
+                    self.strings, system_ui.module_title(instance, modname),
+                    mod_doc, modhelp, placeholders, developer,
                     banner, dependencies=depends_from,
                 )
                 return await system_ui.show_module_card(message, card, loaded_msg())
