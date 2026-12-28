@@ -1433,7 +1433,7 @@ class Installer(loader.Module):
         await system_ui.answer(self, call, self.strings["nuking"])
         await asyncio.sleep(1)
         subprocess.Popen(
-            ["bash", str(Path(__file__).resolve().parent.parent.parent / "Storage" / "Nuke.sh")],
+            ["bash", str(Path(utils.get_base_dir()).resolve().parent / "Storage" / "Nuke.sh")],
             start_new_session=True,
         )
 

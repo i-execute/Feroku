@@ -47,6 +47,20 @@ class SystemCommands(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(self.registry.dispatch(alias.upper())[1], handler)
                     self.assertIn(alias, help_module.find_aliases(name))
 
+    async def test_nuke_callback_uses_installation_script(self):
+        from pathlib import Path
+
+        installer = self.registry.commands["nuke"].__self__
+        with (
+            patch.object(system_ui, "answer", new_callable=AsyncMock),
+            patch("asyncio.sleep", new_callable=AsyncMock),
+            patch("subprocess.Popen") as launch,
+        ):
+            await installer._inline__nuke(Mock())
+        script = Path(__file__).resolve().parents[1] / "Storage" / "Nuke.sh"
+        self.assertTrue(script.is_file())
+        launch.assert_called_once_with(["bash", str(script)], start_new_session=True)
+
     async def test_commands(self):
         registry = self.registry
         expected = set(
