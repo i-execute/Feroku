@@ -70,6 +70,28 @@ class RichControls(unittest.IsolatedAsyncioTestCase):
         standard = self.manager.generate_markup(markup)
         self.assertEqual(standard[0][0].text, "Close")
 
+    async def test_installer_result_close_after_disabling_rich(self):
+        from feroku.Modules.Installer import Installer
+        from telethon import TelegramClient
+
+        installer = Installer()
+        installer.inline = self.manager
+        form = await system_ui.form(installer, "Installing", 1, reply_markup=[
+            [{"text": "Install", "callback": AsyncMock()}]
+        ])
+        await installer._show_result(form, "Installed")
+        self.assertIn('Installed <tg-button type="callback_data" style="danger"', self.request())
+        installer.config["RICH_MODE"] = False
+        await installer._show_result(form, "Unloaded")
+        edit = self.manager._bot_client.edit_message.await_args
+        keyboard = TelegramClient.build_reply_markup(edit.kwargs["buttons"])
+        self.assertIsInstance(keyboard, types.ReplyInlineMarkup)
+        self.assertTrue(bytes(keyboard))
+        button = keyboard.rows[0].buttons[0]
+        self.assertEqual(button.text, "Close")
+        self.assertTrue(button.style.bg_danger)
+        self.assertIsInstance(button.type, types.InlineButtonTypeCallback)
+
     async def test_private_input_results(self):
         button = {"input": "Value", "_switch_query": "key"}
         self.manager._units["test"] = {"buttons": [[button]]}
