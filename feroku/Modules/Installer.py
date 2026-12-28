@@ -593,19 +593,15 @@ class Installer(loader.Module):
                 break
         else:
             text = self.strings["dlmall_done"].format(total) if total else self.strings["no_module"]
-        await system_ui.edit(self, call,
-            text,
-            reply_markup=[
-                [
-                    {
-                        "text": self.strings["close"],
-                        "action": "close",
-                        "style": "danger",
-                        "text_button": True,
-                    }
-                ]
-            ],
-        )
+        await self._show_result(call, text)
+
+    async def _show_result(self, call: InlineCall, text: str):
+        await system_ui.edit(self, call, text, reply_markup=[[{
+            "text": self.strings["close"],
+            "action": "close",
+            "style": "danger",
+            "text_button": True,
+        }]])
 
     @loader.command(aliases=["dlmod"])
     async def dlm(self, message: Message):
@@ -1280,7 +1276,7 @@ class Installer(loader.Module):
         results = []
         for module in modules:
             results.append(await self.unload_module(module, force=clear))
-        await system_ui.edit(self, call, "\n".join(results), reply_markup=[])
+        await self._show_result(call, "\n".join(results))
 
     def _get_unload_suggestions(
         self,
