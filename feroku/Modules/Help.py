@@ -312,7 +312,7 @@ class Help(loader.Module):
                 target = core_empty if core else plain_empty
                 label = f"{self.config['EMPTY_EMOJI']} {utils.escape_html(name)}"
                 target.append(
-                    f"<h3>{label}</h3>" if rich
+                    f"<p><b>{label}</b></p>" if rich
                     else f"{self.config['EMPTY_EMOJI']} <code>{utils.escape_html(name)}</code>"
                 )
                 continue
@@ -361,7 +361,7 @@ class Help(loader.Module):
                     f"{inline_icon} <code>@{utils.escape_html(self.inline.bot_username)} {utils.escape_html(cmd)}</code>"
                     for cmd in inline_commands
                 )
-                tmp = f"<h3>{icon} {name}</h3><p>" + " ".join(actions + fields) + "</p>"
+                tmp = f"<p><b>{icon} {name}</b> " + " ".join(actions + fields) + "</p>"
             else:
                 actions = [utils.escape_html(cmd) for cmd in commands]
                 actions.extend(f"{inline_icon} {utils.escape_html(cmd)}" for cmd in inline_commands)
