@@ -20,6 +20,7 @@ const RENDER_PATH = IN_REPO
 globalThis.__TODO_ASSETS__ = JSON.parse(
   fs.readFileSync(path.join(IN_REPO ? GEN_DIR : ROOT, "build-assets.json"), "utf8")
 );
+globalThis.__TODO_ASSETS__.portrait = fs.readFileSync(LOGO_SRC).toString("base64");
 const T = require(path.join(GEN_DIR, "todo-svg.js"));
 const R = require(path.join(GEN_DIR, "readme.js"));
 

@@ -210,6 +210,7 @@
   }
 
   function blockSvg(node, theme, opts) {
+    if (node.rows) return panel(node, theme, opts?.uid || node.key);
     opts = opts || {};
     theme = theme === "dark" ? "dark" : "light";
     var pal = T.PALETTES[theme];
@@ -281,43 +282,45 @@
     return out;
   }
 
-  function heroSvg(theme, opts) {
-    opts = opts || {};
-    theme = theme === "dark" ? "dark" : "light";
-    var t = T.PALETTES[theme];
-    var uid = opts.uid || "h" + Math.random().toString(36).slice(2, 8);
-    var H = 236;
-    var s = svgOpen(uid, H, "Feroku modular Telegram userbot");
-    s += '<clipPath id="' + uid + '-c"><rect x="0" y="0" width="' + W + '" height="' + H + '" rx="32"/></clipPath>';
-    s += '<g clip-path="url(#' + uid + '-c)">';
-    var heroStroke = theme === "light" ? ' stroke="' + t.outlineVariant + '" stroke-width="1.5"' : "";
-    s += '<rect x="0" y="0" width="' + W + '" height="' + H + '" rx="32" fill="' + t.surfaceContainer + '"' + heroStroke + '/>';
-    s += deco("flower", 790, 8, 0.55, t.primaryContainer, "spin");
-    s += deco("sunny", 818, 200, 0.55, t.secondaryContainer, "spin-r");
-    s += deco("clover", 700, 200, 0.7, t.tertiaryContainer, "spin");
-    s += "</g>";
-    s += blob(28, 32, 48, t.primaryContainer, "terminal", t.onPrimaryContainer);
-    s += text(90, 72, "Feroku", { size: 44, weight: 700, fill: t.onSurface, cls: "up", delay: 0.05 });
-    s += text(90, 110, "Modular Telegram userbot · Telethon · rich logs · modules", {
-      size: 24, weight: 500, fill: t.onSurfaceVariant, cls: "up", delay: 0.15
+  function heroSvg(theme, opts = {}) {
+    const t = T.PALETTES[theme];
+    const id = opts.uid || "feroku";
+    let s = svgOpen(id, 260, "Feroku · Modular Telegram userbot");
+    s += `<clipPath id="${id}-frame"><rect width="840" height="260" rx="32"/></clipPath>
+      <g clip-path="url(#${id}-frame)"><rect width="840" height="260" fill="${t.surfaceContainer}"/>`;
+    s += deco("flower", 791, 8, 0.63, t.primaryContainer, "spin");
+    s += deco("clover", 747, 265, 0.61, t.tertiaryContainer, "spin-r");
+    s += deco("sunny", 815, 192, 0.28, t.secondaryContainer, "spin");
+    s += blob(24, 24, 212, t.primary);
+    s += `<clipPath id="${id}-face"><circle cx="130" cy="130" r="95"/></clipPath>
+      <image xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="data:image/png;base64,${assets().portrait}" x="35" y="35" width="190" height="190" clip-path="url(#${id}-face)"/></g>`;
+    s += text(264, 63, "TELEGRAM USERBOT", { size: 17, weight: 700, fill: t.primary });
+    s += text(260, 134, "Feroku", { size: 77, weight: 700, fill: t.onSurface });
+    s += text(264, 171, "Build Python modules. Run them in chat.", { size: 22, fill: t.onSurfaceVariant });
+    let x = 264;
+    for (const label of ["v3.0.0", "Telethon", "Rich messages"]) {
+      const tag = chip(x, 193, label, { size: 16, h: 36, fill: t.primaryContainer, textFill: t.onPrimaryContainer });
+      s += tag.svg;
+      x += tag.w + 10;
+    }
+    return s + "</svg>";
+  }
+
+  function panel(node, theme, uid) {
+    const t = T.PALETTES[theme];
+    const h = 98 + node.rows.length * 52;
+    let s = svgOpen(uid, h, node.title);
+    s += `<rect width="840" height="${h}" rx="28" fill="${t.surfaceContainer}"/>`;
+    s += blob(26, 18, 46, t.primaryContainer, node.icon, t.onPrimaryContainer);
+    s += text(88, 52, node.title, { size: 30, weight: 700, fill: t.onSurface });
+    s += deco("flower", 790, 41, 0.17, t.primaryContainer, "spin");
+    node.rows.forEach(([label, detail], i) => {
+      const y = 81 + i * 52;
+      s += `<rect x="28" y="${y}" width="168" height="39" rx="15" fill="${t.primaryContainer}"/>`;
+      s += text(112, y + 26, label, { size: 18, weight: 700, anchor: "middle", fill: t.onPrimaryContainer });
+      s += text(214, y + 27, detail, { size: 20, fill: t.onSurface });
     });
-    var chips = ["Python 3.10+", "Telethon 1.46", "systemd user daemon", "Inline & PM UI", "Module loader"];
-    var x = 28;
-    chips.forEach(function (c, i) {
-      var r = chip(x, 156, c, {
-        fill: i === 0 ? t.primaryContainer : t.secondaryContainer,
-        textFill: i === 0 ? t.onPrimaryContainer : t.onSecondaryContainer,
-        delay: 0.35 + i * 0.08
-      });
-      s += r.svg;
-      x += r.w + 8;
-    });
-    var vc = chip(W - 28 - Math.ceil(est("v3.0.0", 14, 600) + 28), 32, "v3.0.0", {
-      fill: t.primaryContainer, textFill: t.onPrimaryContainer, delay: 0.25
-    });
-    s += vc.svg;
-    s += "</svg>";
-    return s;
+    return s + "</svg>";
   }
 
   function waveSvg(theme, opts) {
@@ -342,56 +345,44 @@
       c.doing + " in progress · " + c.todo + " planned";
   }
 
-  function sections(cfg) {
+  function sections() {
+    const installer = "https://raw.githubusercontent.com/i-execute/Feroku/develop/Storage/install.sh";
+    const links = (...items) => ({
+      type: "raw",
+      text: '<p align="center">' + items.map(([name, url]) => `<a href="${url}">${name}</a>`).join(" &nbsp; · &nbsp; ") + "</p>"
+    });
+    const card = (key, title, icon, rows) => ({
+      type: "block", key, title, icon, rows,
+      alt: title + ". " + rows.map(row => row.join(" · ")).join(" ")
+    });
     return [
-      { type: "badges", items: [
-        { alt: "Telegram", label: "Telegram", msg: "@I_execute", color: "545a92", labelColor: "3c4279", logo: "telegram", href: "https://t.me/I_execute" },
-        { alt: "Python", label: "Python", msg: "3.10+", color: "5862c4", labelColor: "3c4279", logo: "python" },
-        { alt: "Telethon", label: "Powered by", msg: "Telethon", color: "545a92", labelColor: "3c4279" },
-        { alt: "Release", label: "Release", msg: "v3.0.0", color: "5862c4", labelColor: "3c4279" }
-      ]},
-      { type: "image", key: "logo", width: 96, center: true, alt: "Feroku logo" },
-      { type: "image", key: "hero", width: 840, center: true, alt: "Feroku modular Telegram userbot" },
-      { type: "p", text: "Feroku is a modular Telegram userbot built on Telethon. Manage the service from your terminal and use Telegram commands to configure, install and reload modules." },
-      { type: "h2", text: "Install Feroku" },
-      { type: "p", text: "Run the [installation script](https://raw.githubusercontent.com/i-execute/Feroku/develop/Storage/install.sh) in an interactive Linux terminal as a regular user. You need Bash, curl, tar, Git and Python 3.10+ with `venv` and `curses`." },
-      { type: "code", lang: "bash", text: "curl -fsSL https://raw.githubusercontent.com/i-execute/Feroku/develop/Storage/install.sh | bash" },
-      { type: "p", text: "The installer downloads the `develop` branch to `~/.local/share/feroku`, creates a virtual environment and opens setup. It adds the `feroku` launcher to `~/.local/bin`." },
-      { type: "h2", text: "First launch" },
-      { type: "ol", items: [
-        "Create a bot with [@BotFather](https://t.me/BotFather) and enter its token in the terminal. **Feroku enables inline mode automatically.**",
-        "Enter your **API ID** and **API hash** from [my.telegram.org](https://my.telegram.org).",
-        "Send `/start` to your bot. Enter the Telegram ID it returns in the terminal.",
-        "Wait for the terminal to confirm that setup has moved to Telegram. You can then disconnect from SSH and finish authorization in the bot chat."
-      ]},
-      { type: "h2", text: "Manage the userbot" },
-      { type: "p", text: "Run `feroku` to check the service status, start, stop or restart Feroku, and manage local modules. If the command is missing from your PATH, run `~/.local/bin/feroku`." },
-      { type: "p", text: "Feroku uses the `feroku.service` systemd user unit when available. For a service started by systemd, follow its logs with `journalctl --user -u feroku.service -f`." },
-      { type: "h2", text: "Telegram commands" },
-      { type: "table", head: ["Command", "What it does"], rows: [
-        ["`.help` or `.help Name`", "List available modules or open a module card."],
-        ["`.cfg`", "Edit module settings and configure repositories under `Installer`."],
-        ["`.rich`", "Switch system modules between Rich messages and HTML with inline keyboards."],
-        ["`.dlm`", "Browse configured repositories. Install all follows `full.txt` in order and stops on failure."],
-        ["`.dlm Name` or `.dlm URL`", "Download and install one module."],
-        ["`.lm`", "Install a Python file by replying to it."],
-        ["`.reload Name`", "Reload the installed module from disk."],
-        ["`.ulm Name`", "Unload the module and choose whether to keep its data."],
-        ["`.backup`", "Create a backup and get a link to it."],
-        ["`.restart`", "Restart Feroku using local module files."]
-      ]},
-      { type: "p", text: "Use `.rich` to change all system modules at once. For one module, open `.cfg` and set `RICH_MODE` (enabled by default). `Tester` → `RICH_LOGS` controls log formatting separately." },
-      { type: "p", text: "Feroku automatically maps supported settings from older Feroku, Heroku and Ataraxia databases on startup and during `.restore`." },
-      { type: "p", text: "To browse [i-execute/Modules](https://github.com/i-execute/Modules), add `https://github.com/i-execute/Modules` to `Installer` → `MODULE_REPOSITORIES` in `.cfg`. Only install modules you trust." },
-      { type: "p", text: "**Before running `.restart f`, create a backup with `.backup`.** This command removes database entries for absent modules and obsolete settings before restarting. It does not create a recovery copy." },
-      { type: "p", text: "[Release checklist](Readme/3.1.0-checklist.md) · [Bundled modules](feroku/Modules) · [Tests](tests)" },
-      { type: "block", key: "roadmap", title: "Feroku 3.1.0 roadmap", body: [
-        { type: "p", text: progressLine(cfg) }
-      ]},
-      { type: "image", key: "todo", width: 840, center: true, alt: "Feroku 3.1.0 TODO" },
-      { type: "image", key: "wave", width: 840, center: true, alt: "" },
-      { type: "raw", text: '<p align="center"><a href="https://github.com/i-execute/Feroku">github.com/i-execute/Feroku</a></p>' },
-      { type: "raw", text: '<p align="center"><strong>CopyLeft 2026</strong></p>' }
+      { type: "image", key: "hero", width: 840, center: true, alt: "Feroku · Modular Telegram userbot built with Python and Telethon" },
+      links(["Telegram", "https://t.me/I_execute"], ["Module catalog", "https://github.com/i-execute/Modules"], ["Installation script", installer]),
+      card("install", "Install on Linux", "terminal", [
+        ["Terminal", "Use a regular account with Bash, curl, tar and Git."],
+        ["Python 3.10+", "Include venv and curses. Setup opens automatically."]
+      ]),
+      { type: "code", lang: "bash", text: "curl -fsSL " + installer + " | bash" },
+      card("setup", "First launch", "check", [
+        ["01   Bot", "Paste the bot token. Feroku enables inline mode."],
+        ["02   API", "Enter your Telegram API ID and hash."],
+        ["03   Sign in", "Send /start to the bot and enter your ID in the terminal."],
+        ["04   Telegram", "Finish signing in through the bot chat."]
+      ]),
+      links(["Create a bot", "https://t.me/BotFather"], ["Get API credentials", "https://my.telegram.org"]),
+      card("rich", "Rich messages", "code", [
+        [".help", "Tap a command to copy it from a module card."],
+        [".rich", "Switch between Rich and HTML across system modules."],
+        [".cfg", "Set RICH_MODE per module or RICH_LOGS in Tester."]
+      ]),
+      card("manage", "Modules and service", "monitoring", [
+        [".dlm", "Browse repositories configured in Installer."],
+        [".reload Name", "Reload a module from disk after editing its source."],
+        [".backup", "Save your database and installed modules."],
+        ["feroku", "Run in the terminal to check logs or restart the service."]
+      ]),
+      links(["Bundled modules", "feroku/Modules"], ["Release checklist", "Readme/3.1.0-checklist.md"], ["Tests", "tests"], ["AGPL v3", "LICENSE"]),
+      { type: "image", key: "wave", width: 840, center: true, alt: "" }
     ];
   }
 
