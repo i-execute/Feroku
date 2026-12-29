@@ -10,7 +10,24 @@ def render_qr(value: str) -> bytes:
     qr.add_data(value)
     qr.make(fit=True)
     qr.box_size = max(1, 600 // (qr.modules_count + 8))
-    code = qr.make_image(fill_color="#111322", back_color="#f1f2ff").convert("RGB")
+    paper = "#e5dcff"
+    ink = "#34316f"
+    code = qr.make_image(fill_color=ink, back_color=paper).convert("RGB")
+    markers = ImageDraw.Draw(code)
+    unit = qr.box_size
+    edge = qr.modules_count - 7
+    for col, row in ((0, 0), (edge, 0), (0, edge)):
+        x = (col + qr.border) * unit
+        y = (row + qr.border) * unit
+        markers.rectangle((x, y, x + 7 * unit - 1, y + 7 * unit - 1), paper)
+        for inset, color in enumerate(("#673565", paper, ink)):
+            offset = inset * unit
+            end = 7 * unit - offset - 1
+            markers.rounded_rectangle(
+                (x + offset, y + offset, x + end, y + end),
+                radius=unit * (1.2 - inset * 0.4),
+                fill=color,
+            )
     width = max(720, code.width + 120)
     card = Image.new("RGB", (width, width + 132), "#11121b")
     draw = ImageDraw.Draw(card)
@@ -19,8 +36,8 @@ def render_qr(value: str) -> bytes:
     draw.text((54, 38), "Feroku", "#f0efff", font=ImageFont.load_default(size=48))
     draw.text((56, 103), "TELEGRAM   /   SIGN IN", accent, font=ImageFont.load_default(size=18))
     for cx, cy, r, teeth, color in (
-        (width - 99, 76, 35, 12, accent),
-        (width - 154, 98, 19, 7, "#8d94e0"),
+        (width - 99, 76, 35, 12, "#b6a7eb"),
+        (width - 154, 98, 19, 7, "#edbad3"),
     ):
         points = []
         for i in range(teeth):
@@ -31,7 +48,7 @@ def render_qr(value: str) -> bytes:
         draw.circle((cx, cy), r * 0.37, "#20202b")
     draw.line((55, 144, width - 55, 144), "#484963", 2)
     draw.line((55, 144, 136, 144), accent, 4)
-    draw.rounded_rectangle((48, 174, width - 48, width + 78), 30, "#f1f2ff")
+    draw.rounded_rectangle((48, 174, width - 48, width + 78), 30, paper)
     pad = (width - code.width) // 2
     card.paste(code, (pad, pad + 126))
     buffer = io.BytesIO()

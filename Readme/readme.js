@@ -60,23 +60,28 @@
     </g>`;
   }
 
+  function gearColors(theme) {
+    return theme === "dark" ? ["#b6a7eb", "#edbad3"] : ["#7661a9", "#ac638a"];
+  }
+
   function wheel(teeth, color, detailed) {
     const pitch = 2 * Math.PI / teeth;
     const point = (angle, radius) => n(radius * Math.cos(angle)) + " " + n(radius * Math.sin(angle));
-    const profile = [[-0.29, -1.14], [-0.17, 0.63], [-0.115, 0.82],
-      [0.115, 0.82], [0.17, 0.63], [0.29, -1.14]];
-    const rim = Array.from({ length: teeth }, (_, i) =>
-      profile.map(([phase, height]) => point((i + phase) * pitch, 100 + height * 200 / teeth)).join("L")
-    ).join("L");
+    const rim = Array.from({ length: teeth }, (_, i) => {
+      const at = (phase, height) => point((i + phase) * pitch, 100 + height * 200 / teeth);
+      return `${at(-0.39, -1.14)}Q${at(-0.29, -1.14)} ${at(-0.26, -0.75)}` +
+        `L${at(-0.17, 0.53)}Q${at(-0.15, 0.82)} ${at(-0.07, 0.82)}` +
+        `L${at(0.07, 0.82)}Q${at(0.15, 0.82)} ${at(0.17, 0.53)}` +
+        `L${at(0.26, -0.75)}Q${at(0.29, -1.14)} ${at(0.39, -1.14)}`;
+    }).join("L");
     const large = teeth === 20;
     const bore = detailed && large ? 28 : 39;
     const cutouts = detailed && large ? Array.from({ length: 6 }, (_, i) => {
       const a = i * Math.PI / 3;
-      return `M${point(a - 0.36, 73)}A73 73 0 0 1 ${point(a + 0.36, 73)}L${point(a + 0.26, 44)}A44 44 0 0 0 ${point(a - 0.26, 44)}Z`;
+      return `M${point(a, 57)}m-17 0a17 17 0 1 0 34 0a17 17 0 1 0-34 0Z`;
     }).join("") : "";
     return `<g class="${large ? "spin" : "spin-r"}">
       <path fill="${color}" fill-rule="evenodd" d="M${rim}Z M-${bore} 0a${bore} ${bore} 0 1 0 ${2*bore} 0a${bore} ${bore} 0 1 0 -${2*bore} 0Z${cutouts}"/>
-${detailed ? `<circle r="${large ? 81 : 60}" fill="none" stroke="white" opacity=".42" stroke-width="6" stroke-dasharray="5 ${2 * Math.PI * (large ? 81 : 60) / teeth - 5}"/>` : ""}
     </g>`;
   }
 
@@ -260,7 +265,7 @@ ${detailed ? `<circle r="${large ? 81 : 60}" fill="none" stroke="white" opacity=
       var tr = paintLines(PAD, y, tLines, pal, 38);
       add(tr.h + 10, tr.svg);
       const angle = node.key === "install" ? 205 : 155;
-      parts.push(mechanism(786, 44, 18, [angle], pal.primary, pal.secondary));
+      parts.push(mechanism(786, 44, 18, [angle], ...gearColors(theme)));
       parts.push(sparkle(737, 44, 8, pal.primary));
       const start = PAD + Math.ceil(est(node.title, 30, 700)) + 48;
       parts.push(`<g stroke="${pal.primary}" opacity=".38" fill="none" stroke-linecap="round">
@@ -332,10 +337,7 @@ ${detailed ? `<circle r="${large ? 81 : 60}" fill="none" stroke="white" opacity=
     const dark = theme === "dark";
     const tint = dark ? "#c4ccff" : "#555fb5";
     const accent = dark ? "#e1bdf4" : "#9264b4";
-    s += `<defs><linearGradient id="${uid}-metal" x2="1" y2="1">
-      <stop stop-color="${dark ? "#c8d7ff" : "#8698ef"}"/><stop offset="1" stop-color="${dark ? "#707ad9" : "#424992"}"/>
-      </linearGradient></defs>`;
-    s += mechanism(711, 107, 56, [216, 36], `url(#${uid}-metal)`, tint, true);
+    s += mechanism(711, 107, 56, [216, 36], ...gearColors(theme), true);
     s += sparkle(711, 107, 12, accent);
     s += sparkle(780, 49, 18, tint);
     s += sparkle(801, 68, 8, accent);
