@@ -210,7 +210,6 @@
   }
 
   function blockSvg(node, theme, opts) {
-    if (node.rows) return panel(node, theme, opts?.uid || node.key);
     opts = opts || {};
     theme = theme === "dark" ? "dark" : "light";
     var pal = T.PALETTES[theme];
@@ -282,45 +281,44 @@
     return out;
   }
 
-  function heroSvg(theme, opts = {}) {
-    const t = T.PALETTES[theme];
-    const id = opts.uid || "feroku";
-    let s = svgOpen(id, 260, "Feroku · Modular Telegram userbot");
-    s += `<clipPath id="${id}-frame"><rect width="840" height="260" rx="32"/></clipPath>
-      <g clip-path="url(#${id}-frame)"><rect width="840" height="260" fill="${t.surfaceContainer}"/>`;
-    s += deco("flower", 791, 8, 0.63, t.primaryContainer, "spin");
-    s += deco("clover", 747, 265, 0.61, t.tertiaryContainer, "spin-r");
-    s += deco("sunny", 815, 192, 0.28, t.secondaryContainer, "spin");
-    s += blob(24, 24, 212, t.primary);
-    s += `<clipPath id="${id}-face"><circle cx="130" cy="130" r="95"/></clipPath>
-      <image xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="data:image/png;base64,${assets().portrait}" x="35" y="35" width="190" height="190" clip-path="url(#${id}-face)"/></g>`;
-    s += text(264, 63, "TELEGRAM USERBOT", { size: 17, weight: 700, fill: t.primary });
-    s += text(260, 134, "Feroku", { size: 77, weight: 700, fill: t.onSurface });
-    s += text(264, 171, "Build Python modules. Run them in chat.", { size: 22, fill: t.onSurfaceVariant });
-    let x = 264;
-    for (const label of ["v3.0.0", "Telethon", "Rich messages"]) {
-      const tag = chip(x, 193, label, { size: 16, h: 36, fill: t.primaryContainer, textFill: t.onPrimaryContainer });
-      s += tag.svg;
-      x += tag.w + 10;
-    }
-    return s + "</svg>";
-  }
-
-  function panel(node, theme, uid) {
-    const t = T.PALETTES[theme];
-    const h = 98 + node.rows.length * 52;
-    let s = svgOpen(uid, h, node.title);
-    s += `<rect width="840" height="${h}" rx="28" fill="${t.surfaceContainer}"/>`;
-    s += blob(26, 18, 46, t.primaryContainer, node.icon, t.onPrimaryContainer);
-    s += text(88, 52, node.title, { size: 30, weight: 700, fill: t.onSurface });
-    s += deco("flower", 790, 41, 0.17, t.primaryContainer, "spin");
-    node.rows.forEach(([label, detail], i) => {
-      const y = 81 + i * 52;
-      s += `<rect x="28" y="${y}" width="168" height="39" rx="15" fill="${t.primaryContainer}"/>`;
-      s += text(112, y + 26, label, { size: 18, weight: 700, anchor: "middle", fill: t.onPrimaryContainer });
-      s += text(214, y + 27, detail, { size: 20, fill: t.onSurface });
+  function heroSvg(theme, opts) {
+    opts = opts || {};
+    theme = theme === "dark" ? "dark" : "light";
+    var t = T.PALETTES[theme];
+    var uid = opts.uid || "h" + Math.random().toString(36).slice(2, 8);
+    var H = 236;
+    var s = svgOpen(uid, H, "Feroku · Telegram userbot for developers");
+    s += '<clipPath id="' + uid + '-c"><rect x="0" y="0" width="' + W + '" height="' + H + '" rx="32"/></clipPath>';
+    s += '<g clip-path="url(#' + uid + '-c)">';
+    var heroStroke = theme === "light" ? ' stroke="' + t.outlineVariant + '" stroke-width="1.5"' : "";
+    s += '<rect x="0" y="0" width="' + W + '" height="' + H + '" rx="32" fill="' + t.surfaceContainer + '"' + heroStroke + '/>';
+    s += deco("flower", 790, 8, 0.55, t.primaryContainer, "spin");
+    s += deco("sunny", 818, 200, 0.55, t.secondaryContainer, "spin-r");
+    s += deco("clover", 700, 200, 0.7, t.tertiaryContainer, "spin");
+    s += "</g>";
+    s += `<clipPath id="${uid}-avatar"><circle cx="87" cy="85" r="57"/></clipPath>
+      <image xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="data:image/png;base64,${assets().portrait}" x="30" y="28" width="114" height="114" clip-path="url(#${uid}-avatar)"/>`;
+    s += text(170, 82, "Feroku", { size: 56, weight: 700, fill: t.onSurface, cls: "up", delay: 0.05 });
+    s += text(172, 121, "A Telegram userbot for developers", {
+      size: 26, weight: 500, fill: t.onSurfaceVariant, cls: "up", delay: 0.15
     });
-    return s + "</svg>";
+    var chips = ["Python 3.10+", "Telethon", "Rich messages", "Inline UI", "Linux"];
+    var x = 28;
+    chips.forEach(function (c, i) {
+      var r = chip(x, 156, c, {
+        fill: i === 0 ? t.primaryContainer : t.secondaryContainer,
+        textFill: i === 0 ? t.onPrimaryContainer : t.onSecondaryContainer,
+        delay: 0.35 + i * 0.08
+      });
+      s += r.svg;
+      x += r.w + 8;
+    });
+    var vc = chip(W - 28 - Math.ceil(est("v3.0.0", 14, 600) + 28), 32, "v3.0.0", {
+      fill: t.primaryContainer, textFill: t.onPrimaryContainer, delay: 0.25
+    });
+    s += vc.svg;
+    s += "</svg>";
+    return s;
   }
 
   function waveSvg(theme, opts) {
@@ -351,37 +349,31 @@
       type: "raw",
       text: '<p align="center">' + items.map(([name, url]) => `<a href="${url}">${name}</a>`).join(" &nbsp; · &nbsp; ") + "</p>"
     });
-    const card = (key, title, icon, rows) => ({
-      type: "block", key, title, icon, rows,
-      alt: title + ". " + rows.map(row => row.join(" · ")).join(" ")
+    const section = (key, title, body) => ({
+      type: "block", key, title, body,
+      alt: [title, ...body.flatMap(item => item.items || [item.text])].join(". ").replace(/\*\*/g, "").replace(/\.\./g, ".")
     });
     return [
-      { type: "image", key: "hero", width: 840, center: true, alt: "Feroku · Modular Telegram userbot built with Python and Telethon" },
-      links(["Telegram", "https://t.me/I_execute"], ["Module catalog", "https://github.com/i-execute/Modules"], ["Installation script", installer]),
-      card("install", "Install on Linux", "terminal", [
-        ["Terminal", "Use a regular account with Bash, curl, tar and Git."],
-        ["Python 3.10+", "Include venv and curses. Setup opens automatically."]
+      { type: "image", key: "hero", width: 840, center: true, alt: "Feroku · A Telegram userbot for developers" },
+      links(["@I_execute", "https://t.me/I_execute"], ["Module catalog", "https://github.com/i-execute/Modules"], ["Installation script", installer]),
+      section("features", "Features", [
+        { type: "p", text: "Write a **Python module** to handle messages, automate a task or build an inline interface. Reload it from disk while Feroku keeps running." },
+        { type: "ul", items: [
+          "**Rich messages** with copy buttons, quotes and code blocks",
+          "Live logs and service controls in the terminal",
+          "Backups of your settings and installed modules"
+        ]}
+      ]),
+      section("install", "Installation", [
+        { type: "p", text: "**Never run Feroku as root.** Modules run without a sandbox and have access to your Telegram account and files. Only install code you trust." },
+        { type: "p", text: "Use a regular Linux account with Python 3.10+, venv, Git, Bash, curl and tar." }
       ]),
       { type: "code", lang: "bash", text: "curl -fsSL " + installer + " | bash" },
-      card("setup", "First launch", "check", [
-        ["01   Bot", "Paste the bot token. Feroku enables inline mode."],
-        ["02   API", "Enter your Telegram API ID and hash."],
-        ["03   Sign in", "Send /start to the bot and enter your ID in the terminal."],
-        ["04   Telegram", "Finish signing in through the bot chat."]
+      section("setup", "First launch", [
+        { type: "p", text: "Paste your **bot token** in the terminal. Feroku enables inline mode automatically and checks the setting." },
+        { type: "p", text: "Enter your **API ID and hash**, then follow the prompts to sign in through your bot." }
       ]),
-      links(["Create a bot", "https://t.me/BotFather"], ["Get API credentials", "https://my.telegram.org"]),
-      card("rich", "Rich messages", "code", [
-        [".help", "Tap a command to copy it from a module card."],
-        [".rich", "Switch between Rich and HTML across system modules."],
-        [".cfg", "Set RICH_MODE per module or RICH_LOGS in Tester."]
-      ]),
-      card("manage", "Modules and service", "monitoring", [
-        [".dlm", "Browse repositories configured in Installer."],
-        [".reload Name", "Reload a module from disk after editing its source."],
-        [".backup", "Save your database and installed modules."],
-        ["feroku", "Run in the terminal to check logs or restart the service."]
-      ]),
-      links(["Bundled modules", "feroku/Modules"], ["Release checklist", "Readme/3.1.0-checklist.md"], ["Tests", "tests"], ["AGPL v3", "LICENSE"]),
+      links(["Create a bot", "https://t.me/BotFather"], ["Get API credentials", "https://my.telegram.org"], ["License", "LICENSE"]),
       { type: "image", key: "wave", width: 840, center: true, alt: "" }
     ];
   }
