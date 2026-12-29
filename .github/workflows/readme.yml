@@ -3,6 +3,8 @@ name: readme
 on:
   schedule:
     - cron: "0 0 * * *"
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -13,17 +15,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'release' && github.event.repository.default_branch || github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+      - name: Read latest stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if node -p "require('./Readme/version.json').autoUpdate" | grep -qx true; then
+            tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+            node Readme/version.js "$tag"
+            echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
+          fi
       - name: Regenerate README
         run: node Readme/gen-assets.js
+      - run: node --test Readme/version.test.js
       - name: Commit if changed
         run: |
-          if ! git diff --quiet -- README.md Storage Readme/preview.html; then
+          git add README.md Storage Readme/version.json
+          if ! git diff --cached --quiet; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add README.md Storage Readme/preview.html
-            git commit -m "chore(readme): daily regeneration at 00:00 UTC"
+            git commit -m "chore(readme): refresh release and assets"
             git push
           fi

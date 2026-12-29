@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-<p align="center"><a href="https://t.me/I_execute">@I_execute</a> &nbsp; · &nbsp; <a href="https://github.com/i-execute/Modules">Module catalog</a> &nbsp; · &nbsp; <a href="https://raw.githubusercontent.com/i-execute/Feroku/develop/Storage/install.sh">Installation script</a></p>
+<p align="center"><a href="https://t.me/I_execute"><picture><source media="(prefers-color-scheme: dark)" srcset="Storage/link-telegram-dark.svg"><img src="Storage/link-telegram-light.svg" alt="@I_execute" width="31%"></picture></a> <a href="https://github.com/i-execute/Modules"><picture><source media="(prefers-color-scheme: dark)" srcset="Storage/link-modules-dark.svg"><img src="Storage/link-modules-light.svg" alt="Module catalog" width="31%"></picture></a> <a href="https://raw.githubusercontent.com/i-execute/Feroku/develop/Storage/install.sh"><picture><source media="(prefers-color-scheme: dark)" srcset="Storage/link-install-dark.svg"><img src="Storage/link-install-light.svg" alt="Installation script" width="31%"></picture></a></p>
 
 <p align="center">
   <picture>
@@ -32,7 +32,7 @@ curl -fsSL https://raw.githubusercontent.com/i-execute/Feroku/develop/Storage/in
   </picture>
 </p>
 
-<p align="center"><a href="https://t.me/BotFather">Create a bot</a> &nbsp; · &nbsp; <a href="https://my.telegram.org">Get API credentials</a> &nbsp; · &nbsp; <a href="LICENSE">License</a></p>
+<p align="center"><a href="https://t.me/BotFather"><picture><source media="(prefers-color-scheme: dark)" srcset="Storage/link-bot-dark.svg"><img src="Storage/link-bot-light.svg" alt="Create a bot" width="31%"></picture></a> <a href="https://my.telegram.org"><picture><source media="(prefers-color-scheme: dark)" srcset="Storage/link-api-dark.svg"><img src="Storage/link-api-light.svg" alt="API credentials" width="31%"></picture></a> <a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="Storage/link-license-dark.svg"><img src="Storage/link-license-light.svg" alt="License" width="31%"></picture></a></p>
 
 <p align="center">
   <picture>

@@ -20,6 +20,7 @@ const RENDER_PATH = IN_REPO
 globalThis.__TODO_ASSETS__ = JSON.parse(
   fs.readFileSync(path.join(IN_REPO ? GEN_DIR : ROOT, "build-assets.json"), "utf8")
 );
+globalThis.__TODO_ASSETS__.version = require("./version").version;
 globalThis.__TODO_ASSETS__.portrait = fs.readFileSync(LOGO_SRC).toString("base64");
 const T = require(path.join(GEN_DIR, "todo-svg.js"));
 const R = require(path.join(GEN_DIR, "readme.js"));
@@ -49,6 +50,15 @@ const imgs = {
   wave: ["Storage/wave-light.svg", "Storage/wave-dark.svg"],
 };
 for (const s of secs) {
+  if (s.type === "links") {
+    for (const item of s.items) {
+      for (const theme of ["light", "dark"]) {
+        const name = `link-${item[0]}-${theme}.svg`;
+        fs.writeFileSync(path.join(out, name), R.buttonSvg(item, theme));
+        written.push("Storage/" + name);
+      }
+    }
+  }
   if (s.type !== "block") continue;
   for (const th of ["light", "dark"]) {
     const svg = R.blockSvg(s, th, { uid: `rb-${s.key}-${th}` });

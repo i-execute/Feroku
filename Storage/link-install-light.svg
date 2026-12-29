@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="264" height="56" viewBox="0 0 264 56" role="img" aria-label="Installation script">
+      <rect width="264" height="56" rx="20" fill="#545a92"/>
+      <circle cx="30" cy="28" r="20" fill="#ffffff" opacity=".09"/>
+      <g fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path transform="translate(18 16)" d="M12 2v13m-5-5 5 5 5-5 M3 15v5h18v-5"/>
+        <path d="M231 34l12-12m-11 0h11v11" opacity=".75"/>
+      </g>
+      <text x="61" y="34" fill="#ffffff" font-family="Arial,sans-serif" font-size="18" font-weight="600">Installation script</text>
+    </svg>

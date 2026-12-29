@@ -229,7 +229,7 @@
 
     if (node.title) {
       var tLines = wrapRuns([{ k: "bold", t: node.title }], INNER, 30);
-      var tr = paintLines(PAD, y, tLines, pal, 38, { up: true, delay: 0.05 });
+      var tr = paintLines(PAD, y, tLines, pal, 38);
       add(tr.h + 10, tr.svg);
       const shape = { features: "sunny", install: "flower", setup: "clover" }[node.key];
       parts.push(deco(shape || "sunny", W - 51, 46, shape === "flower" ? 0.11 : shape === "sunny" ? 0.48 : 0.26, pal.primary, "spin-r"));
@@ -241,7 +241,7 @@
     (node.body || []).forEach(function (item) {
       if (item.type === "p") {
         var lines = wrapRuns(parseRuns(item.text), INNER, BODY);
-        var r = paintLines(PAD, y, lines, pal, LH, { codeBg: codeBg, fade: true, delay: 0.12 });
+        var r = paintLines(PAD, y, lines, pal, LH, { codeBg });
         add(r.h + 16, r.svg);
       } else if (item.type === "ul" || item.type === "ol") {
         var indent = item.type === "ol" ? 32 : 26;
@@ -251,7 +251,7 @@
             ? text(PAD, y + BODY * 0.78, (idx + 1) + ".", { size: 32, weight: 700, fill: pal.primary })
             : '<circle cx="' + n(PAD + 6) + '" cy="' + n(y + BODY * 0.5) +
               '" r="3.5" fill="' + pal.primary + '"/>';
-          var r = paintLines(PAD + indent, y, lines, pal, LH, { codeBg: codeBg, fade: true, delay: 0.14 });
+          var r = paintLines(PAD + indent, y, lines, pal, LH, { codeBg });
           add(Math.max(LH, r.h) + 8, mark + r.svg);
         });
         y += 8;
@@ -278,6 +278,7 @@
     out += '<g clip-path="url(#' + uid + '-c)">';
     out += '<rect x="0" y="0" width="' + W + '" height="' + H + '" rx="32" fill="' + pal.surfaceContainer +
       '" stroke="' + pal.outlineVariant + '" stroke-width="1.5"/>';
+    out += `<path d="M${W-128} 0Q${W-120} 73 ${W} 66M${W-103} 0Q${W-91} 55 ${W} 55" stroke="${pal.primary}" opacity=".21" fill="none"/>`;
     out += parts.join("");
     out += "</g></svg>";
     return out;
@@ -320,7 +321,7 @@
       s += r.svg;
       x += r.w + 8;
     });
-    s += text(374, 79, "v3.0.0", { size: 16, weight: 600, fill: t.primary });
+    s += text(374, 79, assets().version, { size: 16, weight: 600, fill: t.primary });
     s += "</svg>";
     return s;
   }
@@ -347,19 +348,49 @@
       c.doing + " in progress · " + c.todo + " planned";
   }
 
+  const symbols = {
+    telegram: "M2 10 22 3l-4 18-7-6-4 3v-6l11-6-9 8",
+    modules: "m12 2 9 5-9 5-9-5z M3 12l9 5 9-5 M3 17l9 5 9-5",
+    install: "M12 2v13m-5-5 5 5 5-5 M3 15v5h18v-5",
+    bot: "M12 3v4 M5 7h14q2 0 2 2v9q0 2-2 2H5q-2 0-2-2V9q0-2 2-2 M8 12v2m8-2v2 M10 17h4",
+    api: "M14 13a6 6 0 1 0-3-3L2 19v3h5v-3h3v-2z M17 7h.1",
+    license: "M5 2h10l4 4v16H5z M14 2v5h5 M9 11h6m-6 4h6"
+  };
+
+  function buttonSvg([id, label], theme) {
+    const t = T.PALETTES[theme];
+    const accent = id === "install" || id === "bot";
+    const bg = accent ? t.primary : t.primaryContainer;
+    const fg = accent ? t.onPrimary : t.onPrimaryContainer;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="264" height="56" viewBox="0 0 264 56" role="img" aria-label="${esc(label)}">
+      <rect width="264" height="56" rx="20" fill="${bg}"/>
+      <circle cx="30" cy="28" r="20" fill="${fg}" opacity=".09"/>
+      <g fill="none" stroke="${fg}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path transform="translate(18 16)" d="${symbols[id]}"/>
+        <path d="M231 34l12-12m-11 0h11v11" opacity=".75"/>
+      </g>
+      <text x="61" y="34" fill="${fg}" font-family="Arial,sans-serif" font-size="18" font-weight="600">${esc(label)}</text>
+    </svg>`;
+  }
+
+  function buttons(items, prefix) {
+    return '<p align="center">' + items.map(([id, label, url]) => {
+      const file = prefix + "Storage/link-" + id;
+      const href = url === "LICENSE" ? prefix + url : url;
+      return `<a href="${href}"><picture><source media="(prefers-color-scheme: dark)" srcset="${file}-dark.svg"><img src="${file}-light.svg" alt="${esc(label)}" width="31%"></picture></a>`;
+    }).join(" ") + "</p>";
+  }
+
   function sections() {
     const installer = "https://raw.githubusercontent.com/i-execute/Feroku/develop/Storage/install.sh";
-    const links = (...items) => ({
-      type: "raw",
-      text: '<p align="center">' + items.map(([name, url]) => `<a href="${url}">${name}</a>`).join(" &nbsp; · &nbsp; ") + "</p>"
-    });
+    const links = (...items) => ({ type: "links", items });
     const section = (key, title, body) => ({
       type: "block", key, title, body,
       alt: [title, ...body.flatMap(item => item.items || [item.text])].join(". ").replace(/\*\*/g, "").replace(/\.\./g, ".")
     });
     return [
       { type: "image", key: "hero", width: 840, center: true, alt: "Feroku · A Telegram userbot for developers" },
-      links(["@I_execute", "https://t.me/I_execute"], ["Module catalog", "https://github.com/i-execute/Modules"], ["Installation script", installer]),
+      links(["telegram", "@I_execute", "https://t.me/I_execute"], ["modules", "Module catalog", "https://github.com/i-execute/Modules"], ["install", "Installation script", installer]),
       section("features", "Features", [
         { type: "p", text: "Build **Python modules** for Telegram. Handle messages, design inline forms and reload your code without restarting Feroku." },
         { type: "ul", items: [
@@ -377,7 +408,7 @@
         { type: "p", text: "Paste your **bot token**. Feroku enables inline mode for you." },
         { type: "p", text: "Enter your **API ID and hash**, then sign in through your bot." }
       ]),
-      links(["Create a bot", "https://t.me/BotFather"], ["Get API credentials", "https://my.telegram.org"], ["License", "LICENSE"]),
+      links(["bot", "Create a bot", "https://t.me/BotFather"], ["api", "API credentials", "https://my.telegram.org"], ["license", "License", "LICENSE"]),
       { type: "image", key: "wave", width: 840, center: true, alt: "" }
     ];
   }
@@ -430,6 +461,7 @@
         }
         case "h2": out.push("## " + s.text); break;
         case "p": out.push((s.center ? '<p align="center">' : "") + s.text + (s.center ? "</p>" : "")); break;
+        case "links": out.push(buttons(s.items, "")); break;
         case "raw": out.push(s.text); break;
         case "ul": out.push(s.items.map(function (i) { return "- " + i; }).join("\n")); break;
         case "ol": out.push(s.items.map(function (i, k) { return (k + 1) + ". " + i; }).join("\n")); break;
@@ -496,6 +528,7 @@
         }
         case "h2": out.push("<h2>" + inlineHtml(s.text) + "</h2>"); break;
         case "p": out.push('<p' + (s.center ? ' class="rmd-center"' : "") + ">" + inlineHtml(s.text) + "</p>"); break;
+        case "links": out.push(buttons(s.items, "../")); break;
         case "raw": out.push(s.text.replace(/align="center"/g, 'class="rmd-center"')); break;
         case "ul": out.push("<ul>" + s.items.map(function (i) { return "<li>" + inlineHtml(i) + "</li>"; }).join("") + "</ul>"); break;
         case "ol": out.push("<ol>" + s.items.map(function (i) { return "<li>" + inlineHtml(i) + "</li>"; }).join("") + "</ol>"); break;
@@ -515,6 +548,7 @@
     sections: sections,
     toMd: toMd,
     toHtml: toHtml,
+    buttonSvg,
     heroSvg: heroSvg,
     waveSvg: waveSvg,
     blockSvg: blockSvg,
