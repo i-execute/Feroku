@@ -86,10 +86,10 @@
       ".up{animation:up .8s cubic-bezier(.05,.7,.1,1) both}" +
       ".fade{animation:fade .9s ease both}" +
       ".pop{transform-box:fill-box;transform-origin:center;animation:pop .6s cubic-bezier(.34,1.56,.64,1) both}" +
-      ".spin{transform-box:fill-box;transform-origin:center;animation:spin 40s linear infinite}" +
-      ".spin-r{transform-box:fill-box;transform-origin:center;animation:spin 28s linear infinite reverse}" +
+      ".spin{transform-box:fill-box;transform-origin:center;animation:spin 16s linear infinite}" +
+      ".spin-r{transform-box:fill-box;transform-origin:center;animation:spin 8s linear infinite reverse}" +
       ".bob{transform-box:fill-box;transform-origin:center;animation:bob 7s ease-in-out infinite}" +
-      ".wave{animation:wave 2.4s linear infinite}" +
+      ".wave{animation:wave 4s linear infinite}" +
       "@keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}" +
       "@keyframes fade{from{opacity:0}to{opacity:1}}" +
       "@keyframes pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}" +
@@ -214,10 +214,10 @@
     theme = theme === "dark" ? "dark" : "light";
     var pal = T.PALETTES[theme];
     var uid = opts.uid || "b" + Math.random().toString(36).slice(2, 8);
-    var PAD = 44;
+    var PAD = 32;
     var INNER = W - PAD * 2;
-    var BODY = 38;
-    var LH = 54;
+    var BODY = 22;
+    var LH = 32;
     var codeBg = theme === "dark" ? pal.surfaceContainerHigh : pal.surfaceContainerHighest;
     var parts = [];
     var y = PAD;
@@ -228,11 +228,13 @@
     }
 
     if (node.title) {
-      var tLines = wrapRuns([{ k: "bold", t: node.title }], INNER, 46);
-      var tr = paintLines(PAD, y, tLines, pal, 58, { up: true, delay: 0.05 });
+      var tLines = wrapRuns([{ k: "bold", t: node.title }], INNER, 30);
+      var tr = paintLines(PAD, y, tLines, pal, 38, { up: true, delay: 0.05 });
       add(tr.h + 10, tr.svg);
-      parts.push('<line x1="' + PAD + '" y1="' + n(y) + '" x2="' + (W - PAD) + '" y2="' + n(y) +
-        '" stroke="' + pal.outlineVariant + '" stroke-width="1"/>');
+      const shape = { features: "sunny", install: "flower", setup: "clover" }[node.key];
+      parts.push(deco(shape || "sunny", W - 51, 46, shape === "flower" ? 0.11 : shape === "sunny" ? 0.48 : 0.26, pal.primary, "spin-r"));
+      parts.push(`<path d="M${PAD} ${y}H${W-PAD}" stroke="${pal.outlineVariant}"/>
+        <path d="M${PAD} ${y}h56" stroke="${pal.primary}" stroke-width="3" stroke-linecap="round"/>`);
       y += 22;
     }
 
@@ -242,13 +244,13 @@
         var r = paintLines(PAD, y, lines, pal, LH, { codeBg: codeBg, fade: true, delay: 0.12 });
         add(r.h + 16, r.svg);
       } else if (item.type === "ul" || item.type === "ol") {
-        var indent = item.type === "ol" ? 48 : 40;
+        var indent = item.type === "ol" ? 32 : 26;
         (item.items || []).forEach(function (it, idx) {
           var lines = wrapRuns(parseRuns(it), INNER - indent, BODY);
           var mark = item.type === "ol"
             ? text(PAD, y + BODY * 0.78, (idx + 1) + ".", { size: 32, weight: 700, fill: pal.primary })
-            : '<circle cx="' + n(PAD + 12) + '" cy="' + n(y + BODY * 0.5) +
-              '" r="5.2" fill="' + pal.primary + '"/>';
+            : '<circle cx="' + n(PAD + 6) + '" cy="' + n(y + BODY * 0.5) +
+              '" r="3.5" fill="' + pal.primary + '"/>';
           var r = paintLines(PAD + indent, y, lines, pal, LH, { codeBg: codeBg, fade: true, delay: 0.14 });
           add(Math.max(LH, r.h) + 8, mark + r.svg);
         });
@@ -268,7 +270,7 @@
       }
     });
 
-    y += PAD - 6;
+    y += PAD - 18;
     var H = Math.max(88, Math.round(y));
     var label = node.title || "Feroku";
     var out = svgOpen(uid, H, label);
@@ -286,21 +288,26 @@
     theme = theme === "dark" ? "dark" : "light";
     var t = T.PALETTES[theme];
     var uid = opts.uid || "h" + Math.random().toString(36).slice(2, 8);
-    var H = 236;
+    var H = 216;
     var s = svgOpen(uid, H, "Feroku · Telegram userbot for developers");
     s += '<clipPath id="' + uid + '-c"><rect x="0" y="0" width="' + W + '" height="' + H + '" rx="32"/></clipPath>';
     s += '<g clip-path="url(#' + uid + '-c)">';
     var heroStroke = theme === "light" ? ' stroke="' + t.outlineVariant + '" stroke-width="1.5"' : "";
     s += '<rect x="0" y="0" width="' + W + '" height="' + H + '" rx="32" fill="' + t.surfaceContainer + '"' + heroStroke + '/>';
-    s += deco("flower", 790, 8, 0.55, t.primaryContainer, "spin");
-    s += deco("sunny", 818, 200, 0.55, t.secondaryContainer, "spin-r");
-    s += deco("clover", 700, 200, 0.7, t.tertiaryContainer, "spin");
+    s += `<g transform="translate(723 108) rotate(-32)" fill="none" stroke="${t.primary}" opacity=".46">
+      <ellipse rx="178" ry="62"/><ellipse rx="218" ry="88"/>
+      <circle cx="-178" r="4" fill="${t.primary}"/><circle cy="88" r="5" fill="${t.primary}"/>
+    </g>`;
+    s += deco("flower", 720, 107, 0.49, t.primaryContainer, "spin");
+    s += deco("sunny", 720, 107, 0.68, t.primary, "spin-r");
+    s += deco("clover", 614, 54, 0.24, t.primary, "spin-r");
+    s += deco("clover", 800, 174, 0.34, t.tertiaryContainer, "spin");
     s += "</g>";
     s += `<clipPath id="${uid}-avatar"><circle cx="87" cy="85" r="57"/></clipPath>
       <image xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="data:image/png;base64,${assets().portrait}" x="30" y="28" width="114" height="114" clip-path="url(#${uid}-avatar)"/>`;
     s += text(170, 82, "Feroku", { size: 56, weight: 700, fill: t.onSurface, cls: "up", delay: 0.05 });
     s += text(172, 121, "A Telegram userbot for developers", {
-      size: 26, weight: 500, fill: t.onSurfaceVariant, cls: "up", delay: 0.15
+      size: 23, weight: 500, fill: t.onSurfaceVariant, cls: "up", delay: 0.15
     });
     var chips = ["Python 3.10+", "Telethon", "Rich messages", "Inline UI", "Linux"];
     var x = 28;
@@ -313,10 +320,7 @@
       s += r.svg;
       x += r.w + 8;
     });
-    var vc = chip(W - 28 - Math.ceil(est("v3.0.0", 14, 600) + 28), 32, "v3.0.0", {
-      fill: t.primaryContainer, textFill: t.onPrimaryContainer, delay: 0.25
-    });
-    s += vc.svg;
+    s += text(374, 79, "v3.0.0", { size: 16, weight: 600, fill: t.primary });
     s += "</svg>";
     return s;
   }
@@ -357,7 +361,7 @@
       { type: "image", key: "hero", width: 840, center: true, alt: "Feroku · A Telegram userbot for developers" },
       links(["@I_execute", "https://t.me/I_execute"], ["Module catalog", "https://github.com/i-execute/Modules"], ["Installation script", installer]),
       section("features", "Features", [
-        { type: "p", text: "Write a **Python module** to handle messages, automate a task or build an inline interface. Reload it from disk while Feroku keeps running." },
+        { type: "p", text: "Build **Python modules** for Telegram. Handle messages, design inline forms and reload your code without restarting Feroku." },
         { type: "ul", items: [
           "**Rich messages** with copy buttons, quotes and code blocks",
           "Live logs and service controls in the terminal",
@@ -366,12 +370,12 @@
       ]),
       section("install", "Installation", [
         { type: "p", text: "**Never run Feroku as root.** Modules run without a sandbox and have access to your Telegram account and files. Only install code you trust." },
-        { type: "p", text: "Use a regular Linux account with Python 3.10+, venv, Git, Bash, curl and tar." }
+        { type: "p", text: "On Linux, install Python 3.10+, venv, Git, Bash, curl and tar." }
       ]),
       { type: "code", lang: "bash", text: "curl -fsSL " + installer + " | bash" },
       section("setup", "First launch", [
-        { type: "p", text: "Paste your **bot token** in the terminal. Feroku enables inline mode automatically and checks the setting." },
-        { type: "p", text: "Enter your **API ID and hash**, then follow the prompts to sign in through your bot." }
+        { type: "p", text: "Paste your **bot token**. Feroku enables inline mode for you." },
+        { type: "p", text: "Enter your **API ID and hash**, then sign in through your bot." }
       ]),
       links(["Create a bot", "https://t.me/BotFather"], ["Get API credentials", "https://my.telegram.org"], ["License", "LICENSE"]),
       { type: "image", key: "wave", width: 840, center: true, alt: "" }

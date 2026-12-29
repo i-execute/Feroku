@@ -10,14 +10,14 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Storage/block-features-dark.svg">
-    <img src="Storage/block-features-light.svg" alt="Features. Write a Python module to handle messages, automate a task or build an inline interface. Reload it from disk while Feroku keeps running. Rich messages with copy buttons, quotes and code blocks. Live logs and service controls in the terminal. Backups of your settings and installed modules" width="840">
+    <img src="Storage/block-features-light.svg" alt="Features. Build Python modules for Telegram. Handle messages, design inline forms and reload your code without restarting Feroku. Rich messages with copy buttons, quotes and code blocks. Live logs and service controls in the terminal. Backups of your settings and installed modules" width="840">
   </picture>
 </p>
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Storage/block-install-dark.svg">
-    <img src="Storage/block-install-light.svg" alt="Installation. Never run Feroku as root. Modules run without a sandbox and have access to your Telegram account and files. Only install code you trust. Use a regular Linux account with Python 3.10+, venv, Git, Bash, curl and tar." width="840">
+    <img src="Storage/block-install-light.svg" alt="Installation. Never run Feroku as root. Modules run without a sandbox and have access to your Telegram account and files. Only install code you trust. On Linux, install Python 3.10+, venv, Git, Bash, curl and tar." width="840">
   </picture>
 </p>
 
@@ -28,7 +28,7 @@ curl -fsSL https://raw.githubusercontent.com/i-execute/Feroku/develop/Storage/in
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Storage/block-setup-dark.svg">
-    <img src="Storage/block-setup-light.svg" alt="First launch. Paste your bot token in the terminal. Feroku enables inline mode automatically and checks the setting. Enter your API ID and hash, then follow the prompts to sign in through your bot." width="840">
+    <img src="Storage/block-setup-light.svg" alt="First launch. Paste your bot token. Feroku enables inline mode for you. Enter your API ID and hash, then sign in through your bot." width="840">
   </picture>
 </p>
 
