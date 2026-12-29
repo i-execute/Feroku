@@ -17,7 +17,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Storage/block-install-dark.svg">
-    <img src="Storage/block-install-light.svg" alt="Installation. Never run Feroku as root. Modules run without a sandbox and have access to your Telegram account and files. Only install code you trust. On Linux, install Python 3.10+, venv, Git, Bash, curl and tar." width="840">
+    <img src="Storage/block-install-light.svg" alt="Installation. Never run Feroku as root. Modules run without a sandbox and have access to your Telegram account and files. Only install code you trust. Use Linux with Python 3.10+, venv, Git, Bash, curl and tar. The installer opens feroku automatically." width="840">
   </picture>
 </p>
 
@@ -28,7 +28,7 @@ curl -fsSL https://raw.githubusercontent.com/i-execute/Feroku/develop/Storage/in
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Storage/block-setup-dark.svg">
-    <img src="Storage/block-setup-light.svg" alt="First launch. Paste your bot token. Feroku enables inline mode for you. Enter your API ID and hash, then sign in through your bot. After setup, run feroku in your terminal to check service status, read logs, manage modules or restart the userbot." width="840">
+    <img src="Storage/block-setup-light.svg" alt="First launch. Paste your bot token, then enter your API ID and hash. Feroku enables inline mode automatically. Send /start to your bot, enter your Telegram ID in the terminal and finish signing in through Telegram. Run feroku to view logs, manage modules or restart and check the service. If it is outside your PATH, use ~/.local/bin/feroku." width="840">
   </picture>
 </p>
 

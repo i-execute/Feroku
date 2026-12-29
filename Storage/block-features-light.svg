@@ -6,5 +6,9 @@
 
     </g></g></g><g transform="translate(737 44) scale(0.8)">
       <path class="spin" fill="#545a92" d="M0-10Q1-1 10 0Q1 1 0 10Q-1 1-10 0Q-1-1 0-10"/>
-    </g><path d="M32 80H808" stroke="#c7c5d0"/>
+    </g><g stroke="#545a92" opacity=".38" fill="none" stroke-linecap="round">
+        <path d="M216 46H505l9-9h135l9 9h55"/>
+        <path d="M280 52H508l9-9h129l9 9h39" stroke-dasharray="2 5"/>
+        <circle cx="716" cy="46" r="3"/><circle cx="213" cy="46" r="3"/>
+      </g><path d="M32 80H808" stroke="#c7c5d0"/>
         <path d="M32 80h56" stroke="#545a92" stroke-width="3" stroke-linecap="round"/><text x="32" y="119.6" xml:space="preserve"><tspan fill="#1b1b21" font-size="22" font-weight="500">Build </tspan><tspan fill="#1b1b21" font-size="22" font-weight="700">Python modules</tspan><tspan fill="#1b1b21" font-size="22" font-weight="500"> for Telegram. Handle messages, design</tspan></text><text x="32" y="151.6" xml:space="preserve"><tspan fill="#1b1b21" font-size="22" font-weight="500">inline forms and reload your code without restarting Feroku.</tspan></text><circle cx="38" cy="193" r="3.5" fill="#545a92"/><text x="58" y="199.6" xml:space="preserve"><tspan fill="#1b1b21" font-size="22" font-weight="700">Rich messages</tspan><tspan fill="#1b1b21" font-size="22" font-weight="500"> with copy buttons, quotes and code blocks</tspan></text><circle cx="38" cy="233" r="3.5" fill="#545a92"/><text x="58" y="239.6" xml:space="preserve"><tspan fill="#1b1b21" font-size="22" font-weight="500">Backups of your settings and installed modules</tspan></text></g></svg>

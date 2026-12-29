@@ -262,6 +262,12 @@ ${detailed ? `<circle r="${large ? 81 : 60}" fill="none" stroke="white" opacity=
       const angle = node.key === "install" ? 205 : 155;
       parts.push(mechanism(786, 44, 18, [angle], pal.primary, pal.secondary));
       parts.push(sparkle(737, 44, 8, pal.primary));
+      const start = PAD + Math.ceil(est(node.title, 30, 700)) + 48;
+      parts.push(`<g stroke="${pal.primary}" opacity=".38" fill="none" stroke-linecap="round">
+        <path d="M${start} 46H505l9-9h135l9 9h55"/>
+        <path d="M${start + 64} 52H508l9-9h129l9 9h39" stroke-dasharray="2 5"/>
+        <circle cx="716" cy="46" r="3"/><circle cx="${start-3}" cy="46" r="3"/>
+      </g>`);
       parts.push(`<path d="M${PAD} ${y}H${W-PAD}" stroke="${pal.outlineVariant}"/>
         <path d="M${PAD} ${y}h56" stroke="${pal.primary}" stroke-width="3" stroke-linecap="round"/>`);
       y += 22;
@@ -391,17 +397,16 @@ ${detailed ? `<circle r="${large ? 81 : 60}" fill="none" stroke="white" opacity=
 
   function buttonSvg([id, label], theme) {
     const t = T.PALETTES[theme];
-    const accent = id === "install" || id === "bot";
-    const bg = accent ? t.primary : t.primaryContainer;
-    const fg = accent ? t.onPrimary : t.onPrimaryContainer;
+    const bg = t.surfaceContainer;
+    const fg = t.onSurfaceVariant;
     return `<svg xmlns="http://www.w3.org/2000/svg" width="264" height="56" viewBox="0 0 264 56" role="img" aria-label="${esc(label)}">
-      <rect width="264" height="56" rx="20" fill="${bg}"/>
-      <circle cx="30" cy="28" r="20" fill="${fg}" opacity=".09"/>
+      <rect x=".5" y=".5" width="263" height="55" rx="18" fill="${bg}" stroke="${t.outlineVariant}"/>
+      <circle cx="30" cy="28" r="18" fill="${t.primary}" opacity=".10"/>
       <g fill="none" stroke="${fg}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path transform="translate(18 16)" d="${symbols[id]}"/>
         <path d="M231 34l12-12m-11 0h11v11" opacity=".75"/>
       </g>
-      <text x="61" y="34" fill="${fg}" font-family="Arial,sans-serif" font-size="18" font-weight="600">${esc(label)}</text>
+      <text x="59" y="34" fill="${fg}" font-family="Arial,sans-serif" font-size="18" font-weight="500">${esc(label)}</text>
     </svg>`;
   }
 
@@ -432,13 +437,13 @@ ${detailed ? `<circle r="${large ? 81 : 60}" fill="none" stroke="white" opacity=
       ]),
       section("install", "Installation", [
         { type: "p", text: "**Never run Feroku as root.** Modules run without a sandbox and have access to your Telegram account and files. Only install code you trust." },
-        { type: "p", text: "On Linux, install Python 3.10+, venv, Git, Bash, curl and tar." }
+        { type: "p", text: "Use Linux with Python 3.10+, venv, Git, Bash, curl and tar. The installer opens **feroku** automatically." }
       ]),
       { type: "code", lang: "bash", text: "curl -fsSL " + installer + " | bash" },
       section("setup", "First launch", [
-        { type: "p", text: "Paste your **bot token**. Feroku enables inline mode for you." },
-        { type: "p", text: "Enter your **API ID and hash**, then sign in through your bot." },
-        { type: "p", text: "After setup, run **feroku** in your terminal to check service status, read logs, manage modules or restart the userbot." }
+        { type: "p", text: "Paste your **bot token**, then enter your **API ID and hash**. Feroku enables inline mode automatically." },
+        { type: "p", text: "Send **/start** to your bot, enter your Telegram ID in the terminal and finish signing in through Telegram." },
+        { type: "p", text: "Run **feroku** to view logs, manage modules or restart and check the service. If it is outside your PATH, use **~/.local/bin/feroku**." }
       ]),
       links(["bot", "Create a bot", "https://t.me/BotFather"], ["api", "API credentials", "https://my.telegram.org"], ["license", "License", "LICENSE"]),
       { type: "image", key: "wave", width: 840, center: true, alt: "" }
