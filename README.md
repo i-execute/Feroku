@@ -10,7 +10,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Storage/block-features-dark.svg">
-    <img src="Storage/block-features-light.svg" alt="Features. Build Python modules for Telegram. Handle messages, design inline forms and reload your code without restarting Feroku. Rich messages with copy buttons, quotes and code blocks. Live logs and service controls in the terminal. Backups of your settings and installed modules" width="840">
+    <img src="Storage/block-features-light.svg" alt="Features. Build Python modules for Telegram. Handle messages, design inline forms and reload your code without restarting Feroku. Rich messages with copy buttons, quotes and code blocks. Backups of your settings and installed modules" width="840">
   </picture>
 </p>
 
@@ -28,7 +28,7 @@ curl -fsSL https://raw.githubusercontent.com/i-execute/Feroku/develop/Storage/in
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Storage/block-setup-dark.svg">
-    <img src="Storage/block-setup-light.svg" alt="First launch. Paste your bot token. Feroku enables inline mode for you. Enter your API ID and hash, then sign in through your bot." width="840">
+    <img src="Storage/block-setup-light.svg" alt="First launch. Paste your bot token. Feroku enables inline mode for you. Enter your API ID and hash, then sign in through your bot. After setup, run feroku in your terminal to check service status, read logs, manage modules or restart the userbot." width="840">
   </picture>
 </p>
 

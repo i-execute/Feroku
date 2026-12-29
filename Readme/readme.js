@@ -395,7 +395,6 @@
         { type: "p", text: "Build **Python modules** for Telegram. Handle messages, design inline forms and reload your code without restarting Feroku." },
         { type: "ul", items: [
           "**Rich messages** with copy buttons, quotes and code blocks",
-          "Live logs and service controls in the terminal",
           "Backups of your settings and installed modules"
         ]}
       ]),
@@ -406,7 +405,8 @@
       { type: "code", lang: "bash", text: "curl -fsSL " + installer + " | bash" },
       section("setup", "First launch", [
         { type: "p", text: "Paste your **bot token**. Feroku enables inline mode for you." },
-        { type: "p", text: "Enter your **API ID and hash**, then sign in through your bot." }
+        { type: "p", text: "Enter your **API ID and hash**, then sign in through your bot." },
+        { type: "p", text: "After setup, run **feroku** in your terminal to check service status, read logs, manage modules or restart the userbot." }
       ]),
       links(["bot", "Create a bot", "https://t.me/BotFather"], ["api", "API credentials", "https://my.telegram.org"], ["license", "License", "LICENSE"]),
       { type: "image", key: "wave", width: 840, center: true, alt: "" }
