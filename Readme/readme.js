@@ -54,12 +54,18 @@
     return g;
   }
 
-  function deco(key, cx, cy, k, fill, cls) {
-    var s = (assets().shapes || {})[key];
-    if (!s || !s.d) return "";
-    var t = "translate(" + n(cx - s.cx * k) + " " + n(cy - s.cy * k) + ") scale(" + k + ")";
-    var a = cls ? ' class="' + cls + '"' : "";
-    return '<g transform="' + t + '"><path' + a + ' d="' + s.d + '" fill="' + fill + '"/></g>';
+  function gear(x, y, radius, teeth, color, reverse = false) {
+    const points = [];
+    for (let i = 0; i < teeth; i++) {
+      for (const [phase, r] of [[0, 0.79], [0.12, 0.96], [0.42, 0.96], [0.54, 0.79]]) {
+        const angle = 2 * Math.PI * (i + phase) / teeth;
+        points.push(n(100 * r * Math.cos(angle)) + " " + n(100 * r * Math.sin(angle)));
+      }
+    }
+    return `<g transform="translate(${x} ${y}) scale(${radius / 100})">
+      <path class="${reverse ? "spin-r" : "spin"}" fill="${color}" stroke="${color}" stroke-width="8" stroke-linejoin="round" fill-rule="evenodd"
+        d="M${points.join("L")}Z M-42 0a42 42 0 1 0 84 0a42 42 0 1 0-84 0Z"/>
+    </g>`;
   }
 
   function chip(x, y, label, o) {
@@ -231,8 +237,12 @@
       var tLines = wrapRuns([{ k: "bold", t: node.title }], INNER, 30);
       var tr = paintLines(PAD, y, tLines, pal, 38);
       add(tr.h + 10, tr.svg);
-      const shape = { features: "sunny", install: "flower", setup: "clover" }[node.key];
-      parts.push(deco(shape || "sunny", W - 51, 46, shape === "flower" ? 0.11 : shape === "sunny" ? 0.48 : 0.26, pal.primary, "spin-r"));
+      const offset = node.key === "install" ? -1 : 1;
+      parts.push(gear(785, 44 - offset * 5, 19, 10, pal.primary));
+      parts.push(gear(753, 44 + offset * 6, 11, 6, pal.primaryContainer, true));
+      if (node.key === "setup") {
+        parts.push(gear(728, 36, 8, 6, pal.primary));
+      }
       parts.push(`<path d="M${PAD} ${y}H${W-PAD}" stroke="${pal.outlineVariant}"/>
         <path d="M${PAD} ${y}h56" stroke="${pal.primary}" stroke-width="3" stroke-linecap="round"/>`);
       y += 22;
@@ -278,7 +288,6 @@
     out += '<g clip-path="url(#' + uid + '-c)">';
     out += '<rect x="0" y="0" width="' + W + '" height="' + H + '" rx="32" fill="' + pal.surfaceContainer +
       '" stroke="' + pal.outlineVariant + '" stroke-width="1.5"/>';
-    out += `<path d="M${W-128} 0Q${W-120} 73 ${W} 66M${W-103} 0Q${W-91} 55 ${W} 55" stroke="${pal.primary}" opacity=".21" fill="none"/>`;
     out += parts.join("");
     out += "</g></svg>";
     return out;
@@ -295,14 +304,11 @@
     s += '<g clip-path="url(#' + uid + '-c)">';
     var heroStroke = theme === "light" ? ' stroke="' + t.outlineVariant + '" stroke-width="1.5"' : "";
     s += '<rect x="0" y="0" width="' + W + '" height="' + H + '" rx="32" fill="' + t.surfaceContainer + '"' + heroStroke + '/>';
-    s += `<g transform="translate(723 108) rotate(-32)" fill="none" stroke="${t.primary}" opacity=".46">
-      <ellipse rx="178" ry="62"/><ellipse rx="218" ry="88"/>
-      <circle cx="-178" r="4" fill="${t.primary}"/><circle cy="88" r="5" fill="${t.primary}"/>
-    </g>`;
-    s += deco("flower", 720, 107, 0.49, t.primaryContainer, "spin");
-    s += deco("sunny", 720, 107, 0.68, t.primary, "spin-r");
-    s += deco("clover", 614, 54, 0.24, t.primary, "spin-r");
-    s += deco("clover", 800, 174, 0.34, t.tertiaryContainer, "spin");
+    s += gear(714, 103, 63, 14, t.primaryContainer);
+    s += gear(714, 103, 18, 8, t.primary, true);
+    s += gear(631, 48, 31, 8, t.primary, true);
+    s += gear(789, 163, 27, 8, t.primary, true);
+    s += gear(643, 173, 25, 8, t.tertiaryContainer, true);
     s += "</g>";
     s += `<clipPath id="${uid}-avatar"><circle cx="87" cy="85" r="57"/></clipPath>
       <image xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="data:image/png;base64,${assets().portrait}" x="30" y="28" width="114" height="114" clip-path="url(#${uid}-avatar)"/>`;
