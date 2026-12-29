@@ -54,18 +54,40 @@
     return g;
   }
 
-  function gear(x, y, radius, teeth, color, reverse = false) {
-    const points = [];
-    for (let i = 0; i < teeth; i++) {
-      for (const [phase, r] of [[0, 0.79], [0.12, 0.96], [0.42, 0.96], [0.54, 0.79]]) {
-        const angle = 2 * Math.PI * (i + phase) / teeth;
-        points.push(n(100 * r * Math.cos(angle)) + " " + n(100 * r * Math.sin(angle)));
-      }
-    }
-    return `<g transform="translate(${x} ${y}) scale(${radius / 100})">
-      <path class="${reverse ? "spin-r" : "spin"}" fill="${color}" stroke="${color}" stroke-width="8" stroke-linejoin="round" fill-rule="evenodd"
-        d="M${points.join("L")}Z M-42 0a42 42 0 1 0 84 0a42 42 0 1 0-84 0Z"/>
+  function sparkle(x, y, size, color) {
+    return `<g transform="translate(${x} ${y}) scale(${size / 10})">
+      <path class="spin" fill="${color}" d="M0-10Q1-1 10 0Q1 1 0 10Q-1 1-10 0Q-1-1 0-10"/>
     </g>`;
+  }
+
+  function wheel(teeth, color, detailed) {
+    const pitch = 2 * Math.PI / teeth;
+    const point = (angle, radius) => n(radius * Math.cos(angle)) + " " + n(radius * Math.sin(angle));
+    const profile = [[-0.29, -1.14], [-0.17, 0.63], [-0.115, 0.82],
+      [0.115, 0.82], [0.17, 0.63], [0.29, -1.14]];
+    const rim = Array.from({ length: teeth }, (_, i) =>
+      profile.map(([phase, height]) => point((i + phase) * pitch, 100 + height * 200 / teeth)).join("L")
+    ).join("L");
+    const large = teeth === 20;
+    const bore = detailed && large ? 28 : 39;
+    const cutouts = detailed && large ? Array.from({ length: 6 }, (_, i) => {
+      const a = i * Math.PI / 3;
+      return `M${point(a - 0.36, 73)}A73 73 0 0 1 ${point(a + 0.36, 73)}L${point(a + 0.26, 44)}A44 44 0 0 0 ${point(a - 0.26, 44)}Z`;
+    }).join("") : "";
+    return `<g class="${large ? "spin" : "spin-r"}">
+      <path fill="${color}" fill-rule="evenodd" d="M${rim}Z M-${bore} 0a${bore} ${bore} 0 1 0 ${2*bore} 0a${bore} ${bore} 0 1 0 -${2*bore} 0Z${cutouts}"/>
+${detailed ? `<circle r="${large ? 81 : 60}" fill="none" stroke="white" opacity=".42" stroke-width="6" stroke-dasharray="5 ${2 * Math.PI * (large ? 81 : 60) / teeth - 5}"/>` : ""}
+    </g>`;
+  }
+
+  function mechanism(x, y, radius, angles, primary, secondary, detailed = false) {
+    const scale = radius / 100;
+    let s = `<g transform="translate(${x} ${y}) scale(${scale})">${wheel(20, primary, detailed)}`;
+    for (const angle of angles) {
+      const rotation = (3 * angle + 18) % 36;
+      s += `<g transform="rotate(${angle}) translate(151.5 0) rotate(${rotation - angle}) scale(.5)">${wheel(10, secondary, detailed)}</g>`;
+    }
+    return s + "</g>";
   }
 
   function chip(x, y, label, o) {
@@ -237,12 +259,9 @@
       var tLines = wrapRuns([{ k: "bold", t: node.title }], INNER, 30);
       var tr = paintLines(PAD, y, tLines, pal, 38);
       add(tr.h + 10, tr.svg);
-      const offset = node.key === "install" ? -1 : 1;
-      parts.push(gear(785, 44 - offset * 5, 19, 10, pal.primary));
-      parts.push(gear(753, 44 + offset * 6, 11, 6, pal.primaryContainer, true));
-      if (node.key === "setup") {
-        parts.push(gear(728, 36, 8, 6, pal.primary));
-      }
+      const angle = node.key === "install" ? 205 : 155;
+      parts.push(mechanism(786, 44, 18, [angle], pal.primary, pal.secondary));
+      parts.push(sparkle(737, 44, 8, pal.primary));
       parts.push(`<path d="M${PAD} ${y}H${W-PAD}" stroke="${pal.outlineVariant}"/>
         <path d="M${PAD} ${y}h56" stroke="${pal.primary}" stroke-width="3" stroke-linecap="round"/>`);
       y += 22;
@@ -304,11 +323,18 @@
     s += '<g clip-path="url(#' + uid + '-c)">';
     var heroStroke = theme === "light" ? ' stroke="' + t.outlineVariant + '" stroke-width="1.5"' : "";
     s += '<rect x="0" y="0" width="' + W + '" height="' + H + '" rx="32" fill="' + t.surfaceContainer + '"' + heroStroke + '/>';
-    s += gear(714, 103, 63, 14, t.primaryContainer);
-    s += gear(714, 103, 18, 8, t.primary, true);
-    s += gear(631, 48, 31, 8, t.primary, true);
-    s += gear(789, 163, 27, 8, t.primary, true);
-    s += gear(643, 173, 25, 8, t.tertiaryContainer, true);
+    const dark = theme === "dark";
+    const tint = dark ? "#c4ccff" : "#555fb5";
+    const accent = dark ? "#e1bdf4" : "#9264b4";
+    s += `<defs><linearGradient id="${uid}-metal" x2="1" y2="1">
+      <stop stop-color="${dark ? "#c8d7ff" : "#8698ef"}"/><stop offset="1" stop-color="${dark ? "#707ad9" : "#424992"}"/>
+      </linearGradient></defs>`;
+    s += mechanism(711, 107, 56, [216, 36], `url(#${uid}-metal)`, tint, true);
+    s += sparkle(711, 107, 12, accent);
+    s += sparkle(780, 49, 18, tint);
+    s += sparkle(801, 68, 8, accent);
+    s += sparkle(637, 157, 14, accent);
+    s += sparkle(622, 178, 6, tint);
     s += "</g>";
     s += `<clipPath id="${uid}-avatar"><circle cx="87" cy="85" r="57"/></clipPath>
       <image xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="data:image/png;base64,${assets().portrait}" x="30" y="28" width="114" height="114" clip-path="url(#${uid}-avatar)"/>`;
