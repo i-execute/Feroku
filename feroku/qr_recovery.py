@@ -4,17 +4,16 @@
 import asyncio
 import contextlib
 import html
-import io
 import logging
 import os
 
-import qrcode
 from telethon import TelegramClient
 from telethon.errors import SessionPasswordNeededError
 from telethon.sessions import MemorySession, SQLiteSession
 
 from . import main as feroku_main
 from .botpm import BotPM
+from .qr_card import render_qr
 
 logger = logging.getLogger(__name__)
 
@@ -36,13 +35,6 @@ async def _run_nuke():
         os.path.join(feroku_main.BASE_DIR, "Storage", "Nuke.sh"),
     )
     await process.wait()
-
-
-def _qr_bytes(url: str) -> bytes:
-    image = qrcode.make(url)
-    buffer = io.BytesIO()
-    image.save(buffer, format="PNG")
-    return buffer.getvalue()
 
 
 async def _delete_inline_messages(client, bot: BotPM):
@@ -88,7 +80,7 @@ async def _qr_login(client, bot: BotPM):
     await client.connect()
     qr = await client.qr_login()
     await bot.send_photo(
-        _qr_bytes(qr.url),
+        render_qr(qr.url),
         "<b>Open Telegram &gt; Settings &gt; Devices &gt; Link Desktop Device</b>\n"
         "<blockquote>The QR code refreshes automatically.</blockquote>",
     )
@@ -116,7 +108,7 @@ async def _qr_login(client, bot: BotPM):
                 break
             await qr.recreate()
             await bot.edit_photo(
-                _qr_bytes(qr.url),
+                render_qr(qr.url),
                 "<b>The QR code was refreshed</b>\n"
                 "<blockquote>Scan the new code.</blockquote>",
             )

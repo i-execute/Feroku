@@ -142,7 +142,7 @@ def recover(screen, timeout=180):
         try:
             result["message"] = service("restart")
         except (OSError, subprocess.SubprocessError) as error:
-            result["error"] = str(error).splitlines()[0] or type(error).__name__
+            result["error"] = (str(error) or type(error).__name__).splitlines()[0]
 
     thread = threading.Thread(target=restart_service, daemon=True)
     thread.start()
@@ -239,7 +239,7 @@ def choose(screen, title, rows, status, note=""):
             line(y + 1, "   " + hint, curses.color_pair(3))
         line(height - 4, note, accent)
         line(height - 3, "─" * width, accent)
-        line(height - 2, "Up/Down  Move     Enter  Select     Esc  Back")
+        line(height - 2, "Up/Down  Move   Enter  Select   Esc  Back")
         screen.refresh()
         key = screen.getch()
         if key in (27, ord("q")):
@@ -276,7 +276,7 @@ def dashboard(screen):
                 [
                     (
                         "Installed modules",
-                        "View local sources or remove one and restart",
+                        "List modules or disable one and restart",
                     ),
                     ("Restart and check", "Restart and watch startup status"),
                     ("Start", "Launch the background service"),
@@ -337,12 +337,18 @@ def main():
     os.chdir(ROOT)
     os.umask(0o077)
     config_path = ROOT / "config.json"
-    config = json.loads(config_path.read_text()) if config_path.exists() else {}
+    try:
+        config = json.loads(config_path.read_text()) if config_path.exists() else {}
+    except (OSError, ValueError):
+        sys.exit(f"Cannot read {config_path}. Check the file before restarting Feroku.")
+    if not isinstance(config, dict):
+        sys.exit(f"Expected a JSON object in {config_path}.")
     if not all(
         config.get(key) for key in ("bot_token", "api_id", "api_hash", "owner_id")
     ):
         print("\033[1;38;5;147mFEROKU   /   Welcome to Feroku Userbot\033[0m")
         print("Bot token   >   API ID and hash   >   Telegram authorization\n")
+        sys.stdout.flush()
         os.execv(sys.executable, [sys.executable, "-m", "feroku"])
     curses.wrapper(dashboard)
 
