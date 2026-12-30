@@ -516,8 +516,12 @@ class LocalDemo(loader.Module):
             module.invoke = AsyncMock()
             reply = SimpleNamespace(media=True, download_media=AsyncMock(return_value=data))
             message = SimpleNamespace(peer_id=1, get_reply_message=AsyncMock(return_value=reply))
-            with patch("feroku.system_ui.answer", new_callable=AsyncMock):
+            with patch("feroku.system_ui.form", new_callable=AsyncMock) as form:
                 await module.restore(message)
+            module.invoke.assert_not_awaited()
+            rows = form.await_args.kwargs["reply_markup"]
+            self.assertEqual(len(rows), 2)
+            await rows[0][0]["callback"](AsyncMock())
             module.invoke.assert_awaited_once_with("restart", peer=1)
             self.assertEqual(module._db["Help"]["__config__"], {
                 "BANNER_URL": "https://a/b", "RICH_MODE": False, "QUOTE_MEDIA": False,

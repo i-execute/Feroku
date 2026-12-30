@@ -9,8 +9,6 @@ import logging
 import zipfile
 import orjson
 
-from pathlib import Path
-
 from telethon.tl.types import Message
 
 from .. import system_ui, loader, utils
@@ -41,9 +39,11 @@ class Backup(loader.Module):
     strings = {
         "name": "Backup",
         "backupall_info": "<b>Feroku backup</b>\n<blockquote>This file contains private data. Keep it secure. To restore it, reply with <code>{prefix}restore</code>.</blockquote>",
-        "restoring_backup": "<b>Restoring backup</b>\n<blockquote>Database and modules are being restored.</blockquote>",
+        "restoring_backup": "<b>Restoring backup</b>\n<blockquote>Applying your selection.</blockquote>",
         "all_restored": "<b>Backup restored</b>\n<blockquote>Feroku is restarting.</blockquote>",
         "reply_to_file": "<b>Backup file required</b>\n<blockquote>Reply to a JSON or Feroku backup file.</blockquote>",
+        "invalid_backup": "<b>Cannot read backup</b>\n<blockquote>Reply to a database JSON or a Feroku archive. Nothing was changed.</blockquote>",
+        "restore_failed": "<b>Restore failed</b>\n<blockquote>Check the service logs before retrying.</blockquote>",
         "db_restored": "<b>Database restored</b>\n<blockquote>Feroku is restarting.</blockquote>",
         "backupall_sent": "<b>Backup created</b>\n<blockquote><a href=\"{}\">Open backup</a></blockquote>",
         "backup_failed": "<b>Backup failed</b>\n<blockquote>Check the service logs for details</blockquote>",
@@ -104,45 +104,87 @@ class Backup(loader.Module):
         result.name = f"Feroku-{datetime.datetime.now():%d-%m-%Y-%H-%M}.backup"
         return result
 
-    async def _restore_modules(self, archive: zipfile.ZipFile):
-        names = archive.namelist()
-        unloaded = {
-            name.lower() for name in loader.get_unloaded_modules(self._db)
-        }
-        restored_classes = set()
-        for name in names:
-            if not Path(name).name.endswith(".py"):
-                continue
-            with archive.open(name, "r") as module:
-                source = module.read()
-            class_name = loader.module_class_name(source)
-            if not class_name:
-                logger.warning("restore: skipped %s: module class not found", name)
-                continue
-            if class_name.lower() in unloaded:
-                continue
-            loader.save_module_source(source, class_name)
-            restored_classes.add(class_name)
+    @staticmethod
+    def _read_sources(archive):
+        sources = {}
+        with zipfile.ZipFile(io.BytesIO(archive.read("mods.zip"))) as modules:
+            for item in modules.infolist():
+                if not item.filename.endswith(".py"):
+                    continue
+                source = modules.read(item)
+                name = loader.module_class_name(source)
+                if not name or name.startswith("_") or name in sources:
+                    raise ValueError("Invalid or duplicate module")
+                sources[name] = source
+        return sources
 
-        if "db_mods.json" not in names:
-            return
+    def _read_backup(self, data):
+        sources = {}
+        if zipfile.is_zipfile(io.BytesIO(data)):
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                raw = orjson.loads(archive.read("db.json"))
+                if "mods.zip" in archive.namelist():
+                    try:
+                        sources = self._read_sources(archive)
+                    except (ValueError, zipfile.BadZipFile, RuntimeError, OSError):
+                        logger.warning("Cannot restore archived modules", exc_info=True)
+                        sources = None
+        else:
+            raw = orjson.loads(data)
+        if not isinstance(raw, dict) or not raw or not all(isinstance(v, dict) for v in raw.values()):
+            raise ValueError("Invalid database")
+        database = prepare_backup_database(raw)
+        if not database or not self._db.process_db_autofix(database):
+            raise ValueError("Invalid database")
+        installer = database.get(loader.MODULE_ORIGINS_OWNER, {})
+        unloaded = installer.get(loader.UNLOADED_MODULES_KEY, [])
+        if sources and isinstance(unloaded, list):
+            skip = {item.casefold() for item in unloaded if isinstance(item, str)}
+            sources = {k: v for k, v in sources.items() if k.casefold() not in skip}
+        return database, sources
 
+    def _apply_restore(self, database, sources):
+        previous = dict(self._db)
+        owner = loader.MODULE_ORIGINS_OWNER
+        installer = database.setdefault(owner, {})
+        local = previous.get(owner, {})
+        for key in (loader.MODULE_ORIGINS_KEY, loader.UNLOADED_MODULES_KEY, "module_data_keys"):
+            installer.pop(key, None)
+            if key in local:
+                installer[key] = local[key]
+        if sources:
+            names = {name.casefold() for name in sources}
+            installer[loader.UNLOADED_MODULES_KEY] = sorted(
+                name for name in loader.get_unloaded_modules(self._db)
+                if name.casefold() not in names
+            )
+            installer[loader.MODULE_ORIGINS_KEY] = {
+                name: url for name, url in loader.get_module_origins(self._db).items()
+                if name.casefold() not in names
+            }
+        saved = {}
         try:
-            links = orjson.loads(archive.read("db_mods.json"))
-        except orjson.JSONDecodeError:
-            logger.warning("restore: invalid db_mods.json")
-            return
-        if not isinstance(links, dict):
-            logger.warning("restore: invalid db_mods.json structure")
-            return
-        links = loader.normalize_module_origins(links)
-
-        restored_lookup = {name.lower(): name for name in restored_classes}
-        restored_origins = {}
-        for mod, url in links.items():
-            if class_name := restored_lookup.get(mod.lower()):
-                restored_origins[class_name] = url
-        loader.set_module_origins(self._db, restored_origins)
+            for name, source in sources.items():
+                target = loader.MODULES_PATH / f"{name}.py"
+                for path in {target, *loader._module_source_files(name)}:
+                    if path.is_symlink():
+                        raise ValueError("Cannot replace linked module")
+                    if path not in saved:
+                        saved[path] = path.read_bytes() if path.exists() else None
+                loader.save_module_source(source, name)
+            self._db.clear()
+            self._db.update(database)
+            if not self._db.save():
+                raise OSError("Database save failed")
+        except Exception:
+            self._db.clear()
+            dict.update(self._db, previous)
+            for path, content in saved.items():
+                if content is None:
+                    path.unlink(missing_ok=True)
+                else:
+                    path.write_bytes(content)
+            raise
 
     async def _send_backup(self, caption: str | None = None):
         caption = caption or self.strings["backupall_info"].format(
@@ -195,60 +237,56 @@ class Backup(loader.Module):
 
     @loader.command(aliases=["restoreall", "restoredb", "restoremods"])
     async def restore(self, message: Message):
-        """<reply to backup> - Restore a Feroku backup."""
-        if not (reply := await message.get_reply_message()) or not reply.media:
+        """Reply to a JSON database or a backup to preview and restore it."""
+        reply = await message.get_reply_message()
+        if not reply or not reply.media:
             await system_ui.answer(self, message, self.strings["reply_to_file"])
             return
-
-        file = await reply.download_media(bytes)
-
         try:
-            decoded_text = orjson.loads(file.decode())
-        except (UnicodeDecodeError, orjson.JSONDecodeError):
-            decoded_text = None
-
-        if decoded_text is not None:
-            decoded_text = prepare_backup_database(
-                _without_inline_bot_token(decoded_text)
-            )
-
-            if not self._db.process_db_autofix(decoded_text):
-                raise RuntimeError("Attempted to restore broken database")
-
-            self._db.clear()
-            self._db.update(**decoded_text)
-            self._db.save()
-
-            await system_ui.answer(self, message, self.strings["db_restored"])
-            await self.invoke("restart", peer=message.peer_id)
-            return
-
-        status_message = await system_ui.answer(self, message, self.strings["restoring_backup"])
-        try:
-            zipfile_bytes = io.BytesIO(file)
-            with zipfile.ZipFile(zipfile_bytes) as zf:
-                with zf.open("db.json") as f:
-                    db_data = orjson.loads(f.read().decode())
-
-                db_data = prepare_backup_database(
-                    _without_inline_bot_token(db_data)
-                )
-
-                if not self._db.process_db_autofix(db_data):
-                    raise RuntimeError("Attempted to restore broken database")
-
-                self._db.clear()
-                self._db.update(**db_data)
-                self._db.save()
-
-                if "mods.zip" in zf.namelist():
-                    with zf.open("mods.zip") as modzip_bytes:
-                        with zipfile.ZipFile(io.BytesIO(modzip_bytes.read())) as modzip:
-                            await self._restore_modules(modzip)
+            database, sources = self._read_backup(await reply.download_media(bytes))
         except Exception:
-            logger.exception("Restore failed")
-            await system_ui.answer(self, status_message, self.strings["reply_to_file"])
+            logger.warning("Cannot read backup", exc_info=True)
+            await system_ui.answer(self, message, self.strings["invalid_backup"])
             return
 
-        await system_ui.answer(self, status_message, self.strings["all_restored"])
-        await self.invoke("restart", peer=message.peer_id)
+        summary = f"Saved modules · {len(sources)}" if sources is not None else "Module archive unreadable"
+        preview = (
+            "<b>Your Feroku backup</b>\n"
+            f"<blockquote>Database · {len(database)} sections\n"
+            f"{summary}</blockquote>\n"
+            "Restoring replaces the current database and restarts Feroku."
+        )
+        if sources:
+            preview += "\nInstall saved modules too? Matching files will be replaced. Only install code you trust."
+        else:
+            preview += "\nYour installed modules will stay unchanged."
+
+        pending = True
+
+        async def confirm(call, install=False):
+            nonlocal pending
+            if not pending:
+                return
+            pending = False
+            if install is None:
+                await call.delete()
+                return
+            await system_ui.edit(self, call, self.strings["restoring_backup"], reply_markup=[])
+            try:
+                self._apply_restore(database, sources if install else {})
+            except Exception:
+                logger.exception("Restore failed")
+                await system_ui.edit(self, call, self.strings["restore_failed"], reply_markup=[])
+                return
+            try:
+                key = "all_restored" if install else "db_restored"
+                await system_ui.edit(self, call, self.strings[key], reply_markup=[])
+            finally:
+                await self.invoke("restart", peer=message.peer_id)
+
+        rows = [[{"text": "Restore database only", "callback": confirm, "style": "primary"}]]
+        if sources:
+            rows.append([{"text": "Restore database + modules", "callback": confirm, "args": (True,)}])
+        rows.append([{"text": "Cancel", "callback": confirm, "args": (None,), "style": "danger"}])
+        if not await system_ui.form(self, preview, message, reply_markup=rows, force_me=True, ttl=600):
+            await system_ui.answer(self, message, "<b>Could not open restore preview.</b> Nothing was changed.")
