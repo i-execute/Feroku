@@ -37,7 +37,7 @@ python3 -c 'import curses, sys, venv; sys.exit(sys.version_info < (3, 10))' || {
     printf '\n%s\n' 'Install Python 3.10+ with curses and venv.' >&2
     exit 1
 }
-for tool in curl tar git; do
+for tool in curl git; do
     command -v "$tool" >/dev/null || {
         printf "\nInstall %s before running Feroku.\n" "$tool" >&2
         exit 1
@@ -47,20 +47,37 @@ root="${FEROKU_HOME:-$HOME/.local/share/feroku}"
 root="${root%/}"
 bin="$HOME/.local/bin"
 mkdir -p "$bin" "$(dirname "$root")"
-if [[ ! -d "$root/feroku" ]]; then
-    if [[ -e "$root" && ( ! -d "$root" || -n "$(ls -A "$root")" ) ]]; then
+if [[ ! -e "$root/.git" ]]; then
+    if [[ ! -d "$root/feroku" && -e "$root" && ( ! -d "$root" || -n "$(ls -A "$root")" ) ]]; then
         printf '\n%s\n' "Installation directory is not empty: $root" >&2
         exit 1
     fi
     step "Download Feroku"
     stage="$(mktemp -d "$(dirname "$root")/.feroku-install.XXXXXXXX")"
     trap 'rm -rf -- "$stage"' EXIT
-    curl -fsSL --connect-timeout 10 --max-time 120 --retry 2 -o "$stage/source.tar.gz" https://codeload.github.com/i-execute/Feroku/tar.gz/refs/heads/develop
-    mkdir "$stage/source"
-    tar -xzf "$stage/source.tar.gz" --strip-components=1 -C "$stage/source"
+    git clone --quiet --single-branch --branch develop https://github.com/i-execute/Feroku.git "$stage/source"
     test -f "$stage/source/feroku/tui.py"
     test -f "$stage/source/Storage/requirements.txt"
-    mv -T "$stage/source" "$root"
+    if [[ -d "$root/feroku" ]]; then
+        repo=(git --git-dir="$stage/source/.git" --work-tree="$root")
+        base=""
+        while read -r revision; do
+            "${repo[@]}" read-tree "$revision"
+            if "${repo[@]}" diff --quiet "$revision" --; then
+                base="$revision"
+                break
+            fi
+        done < <("${repo[@]}" rev-list --first-parent HEAD)
+        if [[ -z "$base" ]]; then
+            printf '\nCould not match this installation to an unmodified release. Files left untouched.\n' >&2
+            exit 1
+        fi
+        "${repo[@]}" update-ref HEAD "$base"
+        mv -T "$stage/source/.git" "$root/.git"
+        git -C "$root" merge --quiet --ff-only --no-overwrite-ignore origin/develop
+    else
+        mv -T "$stage/source" "$root"
+    fi
     rm -rf -- "$stage"
     trap - EXIT
 else
