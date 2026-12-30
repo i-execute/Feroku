@@ -347,12 +347,19 @@ def main():
         config.get(key) for key in ("bot_token", "api_id", "api_hash", "owner_id")
     ):
         color = sys.stdout.isatty() and not os.getenv("NO_COLOR") and os.getenv("TERM") != "dumb"
-        heading = "\033[1;38;5;111m" if color else ""
-        reset = "\033[0m" if color else ""
-        print(f"{heading}Welcome to Feroku Userbot{reset}")
-        print("  1  Bot token")
-        print("  2  API ID and hash")
-        print("  3  Telegram sign-in\n")
+        heading = number = label = reset = ""
+        if color:
+            reset = "\033[0m"
+            if os.getenv("COLORTERM") in ("truecolor", "24bit") or os.getenv("TERM", "").endswith("-direct"):
+                heading = "\033[1;38;2;210;219;249m"
+                number = "\033[38;2;126;143;205m"
+                label = "\033[38;2;167;183;226m"
+            else:
+                heading, number, label = "\033[1;38;5;189m", "\033[38;5;104m", "\033[38;5;146m"
+        print(f"  {heading}Welcome to Feroku Userbot{reset}")
+        for index, title in enumerate(("Bot token", "API ID and hash", "Telegram sign-in"), 1):
+            print(f"  {number}{index:02}  {label}{title}{reset}")
+        print()
         sys.stdout.flush()
         os.execv(sys.executable, [sys.executable, "-m", "feroku"])
     curses.wrapper(dashboard)

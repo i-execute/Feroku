@@ -13,11 +13,21 @@ width="$(stty size <&3 2>/dev/null || true)"
 width="${width##* }"
 [[ "$width" =~ ^[0-9]+$ ]] || width=72
 (( width > 68 )) && width=68
-accent='' dim='' bright='' reset=''
+accent='' dim='' bright='' surface='' muted='' reset=''
 if [[ -t 1 && -z "${NO_COLOR:-}" && "${TERM:-dumb}" != dumb ]]; then
-    accent=$'\033[38;5;111m'
-    dim=$'\033[38;5;146m'
-    bright=$'\033[1;38;5;189m'
+    if [[ "${COLORTERM:-}" == truecolor || "${COLORTERM:-}" == 24bit || "$TERM" == *-direct ]]; then
+        accent=$'\033[38;2;126;143;205m'
+        dim=$'\033[38;2;167;183;226m'
+        bright=$'\033[1;38;2;210;219;249m'
+        surface=$'\033[48;2;23;39;90m'
+        muted=$'\033[38;2;79;86;156m'
+    else
+        accent=$'\033[38;5;104m'
+        dim=$'\033[38;5;146m'
+        bright=$'\033[1;38;5;189m'
+        surface=$'\033[48;5;17m'
+        muted=$'\033[38;5;61m'
+    fi
     reset=$'\033[0m'
 fi
 rule() {
@@ -31,9 +41,9 @@ step() {
     local bar='' i
     if (( width >= 46 )); then
         for ((i=1; i<=5; i++)); do
-            if (( i <= phase )); then bar+='━━'; else bar+='··'; fi
+            if (( i <= phase )); then bar+="$accent━━"; else bar+="$muted··"; fi
         done
-        printf '  %s%s  %s%02d/05%s   %s%s%s\n' "$accent" "$bar" "$dim" "$phase" "$reset" "$bright" "$1" "$reset"
+        printf '  %s  %s%02d/05%s   %s%s%s\n' "$bar" "$dim" "$phase" "$reset" "$bright" "$1" "$reset"
     else
         printf '%s%d/5%s  %s\n' "$accent" "$phase" "$reset" "$1"
     fi
@@ -41,7 +51,7 @@ step() {
 if (( width >= 38 )); then
     printf '\n'
     rule '╭' '╮'
-    printf '%s│%s  %sFEROKU%s%*s%sTelegram userbot%s  %s│%s\n' "$accent" "$reset" "$bright" "$reset" "$((width - 28))" '' "$dim" "$reset" "$accent" "$reset"
+    printf '%s│%s  %sFEROKU%s%*s%sTelegram userbot  %s%s│%s\n' "$accent" "$surface" "$bright" "$reset$surface" "$((width - 28))" '' "$dim" "$reset" "$accent" "$reset"
     rule '╰' '╯'
     printf '\n'
 else
@@ -98,7 +108,7 @@ mv -T "$launcher" "$bin/feroku"
 trap - EXIT
 case ":$PATH:" in
     *":$bin:"*) ;;
-    *) printf '  %sReopen%s  ~/.local/bin/feroku\n' "$dim" "$reset" ;;
+    *) printf '\n  %sReopen%s  ~/.local/bin/feroku\n' "$dim" "$reset" ;;
 esac
 printf '\n  %sReady%s  %sOpening feroku%s\n\n' "$bright" "$reset" "$dim" "$reset"
 exec "$bin/feroku" <&3 3<&-
