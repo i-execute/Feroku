@@ -346,8 +346,13 @@ def main():
     if not all(
         config.get(key) for key in ("bot_token", "api_id", "api_hash", "owner_id")
     ):
-        print("\033[1;38;5;111mFEROKU   /   Welcome to Feroku Userbot\033[0m")
-        print("Bot token   >   API ID and hash   >   Telegram authorization\n")
+        color = sys.stdout.isatty() and not os.getenv("NO_COLOR") and os.getenv("TERM") != "dumb"
+        heading = "\033[1;38;5;111m" if color else ""
+        reset = "\033[0m" if color else ""
+        print(f"{heading}Welcome to Feroku Userbot{reset}")
+        print("  1  Bot token")
+        print("  2  API ID and hash")
+        print("  3  Telegram sign-in\n")
         sys.stdout.flush()
         os.execv(sys.executable, [sys.executable, "-m", "feroku"])
     curses.wrapper(dashboard)
