@@ -25,11 +25,6 @@
 curl -fsSL https://raw.githubusercontent.com/i-execute/Feroku/develop/Storage/install.sh | bash
 ```
 
-<details>
-<summary>Preview the terminal installer</summary>
-<p align="center"><img src="Storage/installer-preview.png" width="752" alt="Five installation steps and the first Feroku setup prompt"></p>
-</details>
-
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Storage/block-setup-dark.svg">

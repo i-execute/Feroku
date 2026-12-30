@@ -442,7 +442,6 @@
         { type: "p", text: "Use Linux with Python 3.10+, venv, Git, Bash, curl and tar. The installer opens **feroku** automatically." }
       ]),
       { type: "code", lang: "bash", text: "curl -fsSL " + installer + " | bash" },
-      { type: "raw", text: '<details>\n<summary>Preview the terminal installer</summary>\n<p align="center"><img src="Storage/installer-preview.png" width="752" alt="Five installation steps and the first Feroku setup prompt"></p>\n</details>' },
       section("setup", "First launch", [
         { type: "p", text: "Paste your **bot token**, then enter your **API ID and hash**. Feroku enables inline mode automatically." },
         { type: "p", text: "Send **/start** to your bot, enter your Telegram ID in the terminal and finish signing in through Telegram." },
