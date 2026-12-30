@@ -61,7 +61,7 @@
   }
 
   function gearColors(theme) {
-    return theme === "dark" ? ["#b6a7eb", "#edbad3"] : ["#7661a9", "#ac638a"];
+    return theme === "dark" ? ["#7d8ecc", "#d2dbf8"] : ["#314079", "#5e70bb"];
   }
 
   function wheel(teeth, color, detailed) {
@@ -335,8 +335,8 @@
     var heroStroke = theme === "light" ? ' stroke="' + t.outlineVariant + '" stroke-width="1.5"' : "";
     s += '<rect x="0" y="0" width="' + W + '" height="' + H + '" rx="32" fill="' + t.surfaceContainer + '"' + heroStroke + '/>';
     const dark = theme === "dark";
-    const tint = dark ? "#c4ccff" : "#555fb5";
-    const accent = dark ? "#e1bdf4" : "#9264b4";
+    const tint = dark ? "#a5b6e1" : "#314079";
+    const accent = dark ? "#d2dbf8" : "#5e70bb";
     s += mechanism(711, 107, 56, [216, 36], ...gearColors(theme), true);
     s += sparkle(711, 107, 12, accent);
     s += sparkle(780, 49, 18, tint);

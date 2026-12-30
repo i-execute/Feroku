@@ -104,8 +104,8 @@ const page = `<!DOCTYPE html>
 <title>Feroku · README preview</title>
 <style>
 @font-face{font-family:G;src:url(data:font/woff2;base64,${font}) format('woff2');font-weight:400 800}
-:root{--bg:#e4e1e9;--panel:#f5f2fa;--line:#e4e1e9;--ink:#1b1b21;--muted:#46464f;--accent:#545a92;--bg2:#f0eef6}
-@media (prefers-color-scheme:dark){:root{--bg:#131316;--panel:#1b1b21;--line:#29292f;--ink:#e4e1e9;--muted:#c7c5d0;--accent:#bdc2ff;--bg2:#1f1f25}}
+:root{--bg:#d2dbf8;--panel:#eff3ff;--line:#d2dbf8;--ink:#0b1431;--muted:#344570;--accent:#314079;--bg2:#e4ebfc}
+@media (prefers-color-scheme:dark){:root{--bg:#080f22;--panel:#0b1431;--line:#172749;--ink:#d2dbf8;--muted:#bdcdf1;--accent:#a5b6e1;--bg2:#101b37}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);
   font-family:G,'Google Sans','Segoe UI',Roboto,sans-serif;font-variation-settings:'ROND' 100;

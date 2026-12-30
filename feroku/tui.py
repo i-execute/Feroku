@@ -258,9 +258,9 @@ def dashboard(screen):
         curses.start_color()
         curses.use_default_colors()
         if curses.COLORS >= 256:
-            curses.init_pair(1, 147, -1)
-            curses.init_pair(2, 231, 60)
-            curses.init_pair(3, 110, -1)
+            curses.init_pair(1, 111, -1)
+            curses.init_pair(2, 231, 24)
+            curses.init_pair(3, 146, -1)
         else:
             curses.init_pair(1, curses.COLOR_CYAN, -1)
             curses.init_pair(2, curses.COLOR_WHITE, curses.COLOR_BLUE)
@@ -346,7 +346,7 @@ def main():
     if not all(
         config.get(key) for key in ("bot_token", "api_id", "api_hash", "owner_id")
     ):
-        print("\033[1;38;5;147mFEROKU   /   Welcome to Feroku Userbot\033[0m")
+        print("\033[1;38;5;111mFEROKU   /   Welcome to Feroku Userbot\033[0m")
         print("Bot token   >   API ID and hash   >   Telegram authorization\n")
         sys.stdout.flush()
         os.execv(sys.executable, [sys.executable, "-m", "feroku"])
