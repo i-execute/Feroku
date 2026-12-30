@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+const { createHash } = require("node:crypto");
 const fs = require("fs");
 const path = require("path");
 
@@ -67,7 +68,10 @@ for (const s of secs) {
   imgs[s.key] = [`Storage/block-${s.key}-light.svg`, `Storage/block-${s.key}-dark.svg`];
 }
 
-const md = R.toMd(secs, imgs);
+const md = R.toMd(secs, imgs).replace(/Storage\/[\w-]+\.svg/g, file => {
+  const data = fs.readFileSync(path.join(OUT_DIR, file));
+  return file + "?v=" + createHash("sha256").update(data).digest("hex").slice(0, 12);
+});
 fs.writeFileSync(path.join(OUT_DIR, "README.md"), md);
 
 const logoData =
