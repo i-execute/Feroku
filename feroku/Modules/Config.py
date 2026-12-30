@@ -1736,5 +1736,5 @@ class Config(loader.Module):
 
     @loader.command(aliases=["config", "fconfig"])
     async def cfg(self, message: Message):
-        """[module] [option] [value] - Configure modules and libraries."""
+        """Открыть конфиг или задать значение аргументами <module> <variable> <value>."""
         await self._configcmd_impl(message)
