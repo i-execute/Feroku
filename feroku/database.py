@@ -138,7 +138,7 @@ class Database(dict):
         if not content_channel:
             content_channel, _ = await utils.asset_channel(
                 client=self._client,
-                title="feroku-userbot",
+                title="Feroku",
                 description=" Content related to Feroku will be here",
                 silent=True,
                 invite_bot=True,

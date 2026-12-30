@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -20,7 +21,7 @@ class StartupTests(unittest.IsolatedAsyncioTestCase):
         handler.mod.config = {"RICH_LOGS": True}
         handler.get_logs_topic_id = AsyncMock(return_value=42)
         handler.mod.inline.bot.send_rich_message = AsyncMock()
-        with TemporaryDirectory() as root, patch.object(main, "BASE_PATH", root), patch.object(main.aiohttp, "ClientSession", side_effect=OSError("offline")), patch.object(
+        with TemporaryDirectory() as root, patch.object(main, "BASE_PATH", root), patch.object(main, "_startup_photo", side_effect=OSError("offline")), patch.object(
             main.logging, "getLogger", return_value=SimpleNamespace(handlers=[handler])
         ):
             await main.Feroku._badge(SimpleNamespace(omit_log=True), client)
@@ -53,25 +54,35 @@ class StartupTests(unittest.IsolatedAsyncioTestCase):
         handler.mod.config = {"RICH_LOGS": True}
         handler.mod.inline.bot.send_rich_message = AsyncMock()
         handler.get_logs_topic_id = AsyncMock(return_value=42)
-        response = MagicMock()
-        response.__aenter__ = AsyncMock(return_value=response)
-        response.__aexit__ = AsyncMock(return_value=False)
-        response.content.read = AsyncMock(return_value=b"image")
-        session = MagicMock()
-        session.__aenter__ = AsyncMock(return_value=session)
-        session.__aexit__ = AsyncMock(return_value=False)
-        session.get.return_value = response
         with TemporaryDirectory() as root, patch.object(main, "BASE_PATH", root), patch.object(
-            main.aiohttp, "ClientSession", return_value=session
-        ), patch.object(main.logging, "getLogger", return_value=SimpleNamespace(handlers=[handler])):
+            main.logging, "getLogger", return_value=SimpleNamespace(handlers=[handler])
+        ):
             await main.Feroku._badge(SimpleNamespace(omit_log=True), client)
         self.assertIsInstance(bot.call_args.args[0], UploadMediaRequest)
         image = bot.upload_file.await_args.args[0]
-        self.assertEqual(image.getvalue(), b"image")
+        self.assertEqual(image.getvalue(), Path(main.utils.get_asset_path("Feroku.PNG")).read_bytes())
         rich = handler.mod.inline.bot.send_rich_message.await_args.kwargs["rich_message"]
         self.assertIsInstance(rich.blocks[0], PageBlockPhoto)
         self.assertEqual(rich.blocks[1].text.text, "started\ncommit\nprefix")
         self.assertEqual(rich.photos[0].file_reference, b"ref")
+
+    async def test_startup_photo_download_reads_all_chunks(self):
+        from feroku import main
+
+        data = Path(main.utils.get_asset_path("Feroku.PNG")).read_bytes()
+        response = MagicMock()
+        response.__aenter__ = AsyncMock(return_value=response)
+        response.__aexit__ = AsyncMock(return_value=False)
+        response.content.iter_chunked.return_value.__aiter__.return_value = [data[:13780], data[13780:]]
+        session = MagicMock()
+        session.__aenter__ = AsyncMock(return_value=session)
+        session.__aexit__ = AsyncMock(return_value=False)
+        session.get.return_value = response
+        with patch.object(main.utils, "get_asset_path", return_value="/missing/Feroku.PNG"), patch.object(
+            main.aiohttp, "ClientSession", return_value=session
+        ):
+            image = await main._startup_photo()
+        self.assertEqual(image.read(), data)
 
     async def _badge_media(self, request, photo):
         return SimpleNamespace(photo=photo)

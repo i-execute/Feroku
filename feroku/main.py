@@ -130,6 +130,24 @@ def save_config_key(key: str, value: str) -> bool:
 class InteractiveAuthRequired(Exception):
     pass
 
+async def _startup_photo() -> io.BytesIO:
+    try:
+        data = Path(utils.get_asset_path("Feroku.PNG")).read_bytes()
+    except OSError:
+        data = bytearray()
+        timeout = aiohttp.ClientTimeout(total=10)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.get(FEROKU_IMAGE_URL) as response:
+                response.raise_for_status()
+                async for chunk in response.content.iter_chunked(65536):
+                    data.extend(chunk)
+                    if len(data) > 5 * 1024 * 1024:
+                        raise ValueError("Startup image is too large")
+    image = io.BytesIO(data)
+    image.name = "Feroku.png"
+    return image
+
+
 class Feroku:
     def __init__(self):
         self.omit_log = False
@@ -774,15 +792,7 @@ class Feroku:
                     )]
                     photos = None
                     try:
-                        timeout = aiohttp.ClientTimeout(total=10)
-                        async with aiohttp.ClientSession(timeout=timeout) as session:
-                            async with session.get(FEROKU_IMAGE_URL) as response:
-                                response.raise_for_status()
-                                data = await response.content.read(5 * 1024 * 1024 + 1)
-                        if len(data) > 5 * 1024 * 1024:
-                            raise ValueError("Startup image is too large")
-                        image = io.BytesIO(data)
-                        image.name = "Feroku.png"
+                        image = await _startup_photo()
                         uploaded = await bot.upload_file(image)
                         peer = await bot.get_input_entity(log_chat_id)
                         media = await bot(UploadMediaRequest(
