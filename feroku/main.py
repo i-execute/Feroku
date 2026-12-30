@@ -41,7 +41,7 @@ from telethon.tl import types
 from telethon.tl.functions.messages import EditMessageRequest, UploadMediaRequest
 from telethon.tl.types import InputMediaWebPage
 
-from . import database, loader, utils
+from . import database, loader, setup_ui, utils
 from .assets import FEROKU_IMAGE_URL
 from ._compat import (
     install_client_compat,
@@ -237,6 +237,9 @@ class Feroku:
                 (Path(BASE_DIR) / "api_token.txt").unlink()
                 logging.debug("Migrated api_token.txt to config.json")
 
+            if not get_config_key("api_hash"):
+                self.api_token = None
+                return
             api_token = api_token_type(
                 get_config_key("api_id"),
                 get_config_key("api_hash"),
@@ -255,7 +258,13 @@ class Feroku:
 
         self.api_token = api_token
 
-    async def _get_token(self):
+    async def _get_token(self, ui=None):
+        if ui and self.api_token is None:
+            api_id = get_config_key("api_id") or await ui.ask(1)
+            api_hash = get_config_key("api_hash") or await ui.ask(2)
+            save_config_key("api_hash", api_hash)
+            save_config_key("api_id", int(api_id))
+            self._get_api_token()
         while self.api_token is None:
             run_config()
             importlib.invalidate_caches()
@@ -328,21 +337,28 @@ class Feroku:
         except EOFError:
             return None
 
-    async def _get_bot_token(self):
+    async def _get_bot_token(self, ui=None):
+        error = ""
         token = get_config_key("bot_token") or ""
         while True:
             if not token:
-                entered = await self._terminal_input("Bot token: ")
+                entered = await ui.ask(0, error=error) if ui else await self._terminal_input("Bot token: ")
                 if entered is None:
                     logging.error(
                         "Bot token is missing. Stop the service and run Feroku from a terminal to enter it."
                     )
                     await asyncio.Event().wait()
                 token = entered.strip()
+            if ui:
+                ui.draw(0, status="Checking bot token...")
             status = await self._check_bot_token(token)
             if status == "ok":
                 save_config_key("bot_token", token)
                 return
+            if ui and status in ("inline", "network"):
+                reason = "Enable inline mode in @BotFather." if status == "inline" else "Check your network connection."
+                token = await ui.ask(0, hint=reason + " Press Enter to retry or paste a new token.", retry=True) or token
+                continue
             if status == "inline":
                 print("Inline mode is disabled for this bot.")
                 entered = await self._terminal_input(
@@ -362,7 +378,9 @@ class Feroku:
                 if entered is None:
                     await asyncio.sleep(60)
                 continue
-            print("Invalid bot token.")
+            error = "Invalid bot token."
+            if not ui:
+                print(error)
             save_config_key("bot_token", "")
             token = ""
 
@@ -901,8 +919,10 @@ class Feroku:
         )
 
     async def _main(self):
-        await self._get_bot_token()
-        await self._get_token()
+        needs_setup = not get_config_key("bot_token") or not self.api_token or not get_config_key("owner_id")
+        with setup_ui.terminal(needs_setup) as ui:
+            await self._get_bot_token(ui)
+            await self._get_token(ui)
 
         if self.sessions:
             await self._init_clients()
@@ -956,6 +976,8 @@ class Feroku:
 
         try:
             self.loop.run_until_complete(self._main())
+        except setup_ui.Cancelled:
+            print("Setup paused. Run feroku to continue.")
         except KeyboardInterrupt:
             self.loop.run_until_complete(self._shutdown_handler())
         except Exception as e:

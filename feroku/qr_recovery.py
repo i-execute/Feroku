@@ -11,7 +11,7 @@ from telethon import TelegramClient
 from telethon.errors import SessionPasswordNeededError
 from telethon.sessions import MemorySession, SQLiteSession
 
-from . import main as feroku_main
+from . import main as feroku_main, setup_ui
 from .botpm import BotPM
 from .qr_card import render_qr
 
@@ -287,14 +287,23 @@ async def run_bot_setup() -> bool | str:
         MemorySession(), api_id, api_hash, connection_retries=None
     )
     try:
-        me = await bot.start()
-        if not pending or not owner_id:
-            print(f"Open @{me.username} and send /start to get your Telegram ID.")
-            bot.start_echo()
-            owner_id = int(
-                (await asyncio.to_thread(input, "Enter your Telegram ID: ")).strip()
-            )
-            bot.stop_echo()
+        first_run = not pending or not owner_id
+        with setup_ui.terminal(first_run) as ui:
+            if ui:
+                ui.draw(3, status="Connecting to Telegram...")
+            me = await bot.start()
+            if first_run:
+                hint = f"Open @{me.username} and send /start to get your Telegram ID."
+                bot.start_echo()
+                try:
+                    if ui:
+                        owner_id = int(await ui.ask(3, hint=hint))
+                    else:
+                        print(hint)
+                        owner_id = int((await asyncio.to_thread(input, "Enter your Telegram ID: ")).strip())
+                finally:
+                    bot.stop_echo()
+        if first_run:
             bot.owner_id = owner_id
             if owner_id in bot._seen_starts:
                 bot.chat_id, bot.owner_access_hash = bot._seen_starts[owner_id]
@@ -347,6 +356,8 @@ async def run_bot_setup() -> bool | str:
             track=False,
         )
         return True
+    except setup_ui.Cancelled:
+        raise
     except Exception:
         logger.exception("Bot setup failed")
         return False
