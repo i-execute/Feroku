@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="Storage/feroku-hero-dark.svg?v=de49234f6af3">
-    <img src="Storage/feroku-hero-light.svg?v=e70c7a72e4d5" alt="Feroku · A Telegram userbot for developers" width="840">
+    <source media="(prefers-color-scheme: dark)" srcset="Storage/feroku-hero-dark.svg?v=23040231ecaf">
+    <img src="Storage/feroku-hero-light.svg?v=37c2868f27fe" alt="Feroku · A Telegram userbot for developers" width="840">
   </picture>
 </p>
 

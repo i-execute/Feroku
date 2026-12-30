@@ -340,7 +340,7 @@
     s += sparkle(622, 178, 6, tint);
     s += "</g>";
     s += assets().forge.replace('width="512" height="512"', 'x="30" y="28" width="114" height="114"');
-    s += text(170, 82, "Feroku", { size: 56, weight: 700, fill: t.onSurface, cls: "up", delay: 0.05 });
+    s += text(170, 82, "Feroku", { size: 56, weight: 700, fill: theme === "dark" ? "#c4b8ff" : "#655b9b", cls: "up", delay: 0.05 });
     s += text(172, 121, "A Telegram userbot for developers", {
       size: 23, weight: 500, fill: t.onSurfaceVariant, cls: "up", delay: 0.15
     });
