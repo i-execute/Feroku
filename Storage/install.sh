@@ -48,7 +48,7 @@ root="${root%/}"
 bin="$HOME/.local/bin"
 mkdir -p "$bin" "$(dirname "$root")"
 if [[ ! -e "$root/.git" ]]; then
-    if [[ ! -d "$root/feroku" && -e "$root" && ( ! -d "$root" || -n "$(ls -A "$root")" ) ]]; then
+    if [[ -e "$root" && ( ! -d "$root" || -n "$(ls -A "$root")" ) ]]; then
         printf '\n%s\n' "Installation directory is not empty: $root" >&2
         exit 1
     fi
@@ -58,26 +58,7 @@ if [[ ! -e "$root/.git" ]]; then
     git clone --quiet --single-branch --branch develop https://github.com/i-execute/Feroku.git "$stage/source"
     test -f "$stage/source/feroku/tui.py"
     test -f "$stage/source/Storage/requirements.txt"
-    if [[ -d "$root/feroku" ]]; then
-        repo=(git --git-dir="$stage/source/.git" --work-tree="$root")
-        base=""
-        while read -r revision; do
-            "${repo[@]}" read-tree "$revision"
-            if "${repo[@]}" diff --quiet "$revision" --; then
-                base="$revision"
-                break
-            fi
-        done < <("${repo[@]}" rev-list --first-parent HEAD)
-        if [[ -z "$base" ]]; then
-            printf '\nCould not match this installation to an unmodified release. Files left untouched.\n' >&2
-            exit 1
-        fi
-        "${repo[@]}" update-ref HEAD "$base"
-        mv -T "$stage/source/.git" "$root/.git"
-        git -C "$root" merge --quiet --ff-only --no-overwrite-ignore origin/develop
-    else
-        mv -T "$stage/source" "$root"
-    fi
+    mv -T "$stage/source" "$root"
     rm -rf -- "$stage"
     trap - EXIT
 else
