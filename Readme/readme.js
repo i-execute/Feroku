@@ -344,8 +344,7 @@
     s += sparkle(637, 157, 14, accent);
     s += sparkle(622, 178, 6, tint);
     s += "</g>";
-    s += `<clipPath id="${uid}-avatar"><circle cx="87" cy="85" r="57"/></clipPath>
-      <image xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="data:image/png;base64,${assets().portrait}" x="30" y="28" width="114" height="114" clip-path="url(#${uid}-avatar)"/>`;
+    s += assets().forge.replace('width="512" height="512"', 'x="30" y="28" width="114" height="114"');
     s += text(170, 82, "Feroku", { size: 56, weight: 700, fill: t.onSurface, cls: "up", delay: 0.05 });
     s += text(172, 121, "A Telegram userbot for developers", {
       size: 23, weight: 500, fill: t.onSurfaceVariant, cls: "up", delay: 0.15

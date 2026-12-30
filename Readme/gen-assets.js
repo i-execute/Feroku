@@ -8,9 +8,7 @@ const ROOT = path.resolve(__dirname, "..");
 const IN_REPO = fs.existsSync(path.join(ROOT, "Storage", "requirements.txt"));
 const GEN_DIR = IN_REPO ? path.join(ROOT, "Readme") : path.join(ROOT, "src");
 const OUT_DIR = IN_REPO ? ROOT : path.join(ROOT, "feroku-readme");
-const LOGO_SRC = IN_REPO
-  ? path.join(OUT_DIR, "Storage", "Feroku.PNG")
-  : path.join(ROOT, "feroku", "Storage", "Feroku.PNG");
+const LOGO_SRC = path.join(__dirname, "execute-forge.svg");
 const PREVIEW_PATH = IN_REPO
   ? path.join(GEN_DIR, "preview.html")
   : path.join(OUT_DIR, "preview.html");
@@ -21,7 +19,7 @@ globalThis.__TODO_ASSETS__ = JSON.parse(
   fs.readFileSync(path.join(IN_REPO ? GEN_DIR : ROOT, "build-assets.json"), "utf8")
 );
 globalThis.__TODO_ASSETS__.version = require("./version").version;
-globalThis.__TODO_ASSETS__.portrait = fs.readFileSync(LOGO_SRC).toString("base64");
+globalThis.__TODO_ASSETS__.forge = fs.readFileSync(LOGO_SRC, "utf8");
 const T = require(path.join(GEN_DIR, "todo-svg.js"));
 const R = require(path.join(GEN_DIR, "readme.js"));
 
@@ -44,7 +42,7 @@ for (const th of ["light", "dark"]) {
 
 const secs = R.sections(cfg);
 const imgs = {
-  logo: "Storage/Feroku.PNG",
+  logo: "Readme/execute-forge.svg",
   hero: ["Storage/feroku-hero-light.svg", "Storage/feroku-hero-dark.svg"],
   todo: ["Storage/todo-light.svg", "Storage/todo-dark.svg"],
   wave: ["Storage/wave-light.svg", "Storage/wave-dark.svg"],
@@ -69,17 +67,11 @@ for (const s of secs) {
   imgs[s.key] = [`Storage/block-${s.key}-light.svg`, `Storage/block-${s.key}-dark.svg`];
 }
 
-const logoDst = path.join(out, "Feroku.PNG");
-if (fs.existsSync(LOGO_SRC) && path.resolve(LOGO_SRC) !== path.resolve(logoDst)) {
-  fs.copyFileSync(LOGO_SRC, logoDst);
-}
-written.push("Storage/Feroku.PNG (logo)");
-
 const md = R.toMd(secs, imgs);
 fs.writeFileSync(path.join(OUT_DIR, "README.md"), md);
 
 const logoData =
-  "data:image/png;base64," + fs.readFileSync(LOGO_SRC).toString("base64");
+  "data:image/svg+xml;base64," + fs.readFileSync(LOGO_SRC).toString("base64");
 const inline = {
   logoLight: '<img src="' + logoData + '" alt="Feroku logo">',
   heroLight: R.heroSvg("light", { uid: "phl" }),
