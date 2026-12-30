@@ -60,10 +60,6 @@
     </g>`;
   }
 
-  function gearColors(theme) {
-    return theme === "dark" ? ["#7d8ecc", "#d2dbf8"] : ["#314079", "#5e70bb"];
-  }
-
   function wheel(teeth, color, detailed) {
     const pitch = 2 * Math.PI / teeth;
     const point = (angle, radius) => n(radius * Math.cos(angle)) + " " + n(radius * Math.sin(angle));
@@ -85,12 +81,12 @@
     </g>`;
   }
 
-  function mechanism(x, y, radius, angles, primary, secondary, detailed = false) {
+  function mechanism(x, y, radius, angles, palette, detailed = false) {
     const scale = radius / 100;
-    let s = `<g transform="translate(${x} ${y}) scale(${scale})">${wheel(20, primary, detailed)}`;
-    for (const angle of angles) {
+    let s = `<g transform="translate(${x} ${y}) scale(${scale})">${wheel(20, palette.primary, detailed)}`;
+    for (const [index, angle] of angles.entries()) {
       const rotation = (3 * angle + 18) % 36;
-      s += `<g transform="rotate(${angle}) translate(151.5 0) rotate(${rotation - angle}) scale(.5)">${wheel(10, secondary, detailed)}</g>`;
+      s += `<g transform="rotate(${angle}) translate(151.5 0) rotate(${rotation - angle}) scale(.5)">${wheel(10, index ? palette.secondary : palette.tertiary, detailed)}</g>`;
     }
     return s + "</g>";
   }
@@ -265,7 +261,7 @@
       var tr = paintLines(PAD, y, tLines, pal, 38);
       add(tr.h + 10, tr.svg);
       const angle = node.key === "install" ? 205 : 155;
-      parts.push(mechanism(786, 44, 18, [angle], ...gearColors(theme)));
+      parts.push(mechanism(786, 44, 18, [angle], pal));
       parts.push(sparkle(737, 44, 8, pal.primary));
       const start = PAD + Math.ceil(est(node.title, 30, 700)) + 48;
       parts.push(`<g stroke="${pal.primary}" opacity=".38" fill="none" stroke-linecap="round">
@@ -334,10 +330,9 @@
     s += '<g clip-path="url(#' + uid + '-c)">';
     var heroStroke = theme === "light" ? ' stroke="' + t.outlineVariant + '" stroke-width="1.5"' : "";
     s += '<rect x="0" y="0" width="' + W + '" height="' + H + '" rx="32" fill="' + t.surfaceContainer + '"' + heroStroke + '/>';
-    const dark = theme === "dark";
-    const tint = dark ? "#a5b6e1" : "#314079";
-    const accent = dark ? "#d2dbf8" : "#5e70bb";
-    s += mechanism(711, 107, 56, [216, 36], ...gearColors(theme), true);
+    const tint = t.secondary;
+    const accent = t.primary;
+    s += mechanism(711, 107, 56, [216, 36], t, true);
     s += sparkle(711, 107, 12, accent);
     s += sparkle(780, 49, 18, tint);
     s += sparkle(801, 68, 8, accent);
