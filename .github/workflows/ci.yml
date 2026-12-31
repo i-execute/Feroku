@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, develop]
   pull_request:
   workflow_dispatch:
 
@@ -28,37 +28,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-      - name: install the two checkers
-        run: python -m pip install --disable-pip-version-check pyflakes
-      - name: every python file must parse
-        run: |
-          python - <<'PY'
-          import ast, pathlib, sys
-          bad = []
-          for path in sorted(pathlib.Path("feroku").rglob("*.py")):
-              try:
-                  ast.parse(path.read_text(encoding="utf-8"))
-              except SyntaxError as error:
-                  bad.append(f"{path}:{error.lineno}: {error.msg}")
-          if bad:
-              print("\n".join(bad))
-              sys.exit(1)
-          print("all python files parse")
-          PY
-      - name: pyflakes must not report undefined names
-        run: |
-          python - <<'PY'
-          import subprocess, sys
-          result = subprocess.run([sys.executable, "-m", "pyflakes", "feroku"], capture_output=True, text=True)
-          lines = [line for line in (result.stdout + result.stderr).splitlines() if line.strip()]
-          undefined = [line for line in lines if "undefined name" in line]
-          for line in lines:
-              print(line)
-          if undefined:
-              print("undefined names are fatal")
-              sys.exit(1)
-          print(f"{len(lines)} warnings, none fatal")
-          PY
+      - name: Install Ruff
+        run: python -m pip install --disable-pip-version-check ruff==0.17.8
+      - name: Check all tracked Python files for unused imports and undefined names
+        run: git ls-files -z -- '*.py' '*.pyi' | xargs -0 -r ruff check --select F
       - name: byte compile the package
         run: python -m compileall -q feroku
 
