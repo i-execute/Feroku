@@ -455,7 +455,7 @@ class Form(InlineUnit):
                 try:
                     await self.bot.edit_rich_message(
                         inline_message_id=inline_message_id,
-                        reply_markup=None if rich_controls else self.generate_markup(final_markup),
+                        reply_markup=None if rich_controls else self.generate_markup(final_markup, register_callbacks=False),
                         **rich_kwargs,
                     )
                     edited = True

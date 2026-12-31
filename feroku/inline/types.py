@@ -44,16 +44,17 @@ class InlineMessage:
             manager = self.inline_manager
             unit = self._units[self.unit_id]
             controls, rows = manager._rich_controls(kwargs.get("reply_markup"))
+            html = compact_html(rich_html + controls)
             await manager.bot.edit_rich_message(
                 inline_message_id=unit.get("inline_message_id") or self.inline_message_id,
-                html=rich_html + controls,
+                html=html,
                 reply_markup=None,
             )
-            for row in manager._normalize_markup(unit.get("buttons") or []):
-                for button in row:
-                    if "_callback_data" in button:
-                        manager._custom_map.pop(button["_callback_data"], None)
-            unit.update(buttons=rows, rich_message=rich_html, rich_controls=True)
+            if unit.get("rich_buttons") or unit.get("reply_input"):
+                manager._bind_screen(self.unit_id, None)
+            for key in ("html", "rich_html", "markdown"):
+                unit.pop(key, None)
+            unit.update(buttons=rows, rich_message=html, rich_controls=True)
             return self
         screen = rich_html if hasattr(rich_html, "without_widgets") else None
         if screen is not None:
@@ -67,7 +68,9 @@ class InlineMessage:
             kwargs["reply_markup"] = markup
         if rich_message is not None or rich_html is not None or markdown is not None:
             rich_markup = (
-                self.inline_manager.generate_markup(kwargs.get("reply_markup"))
+                self.inline_manager.generate_markup(
+                    kwargs["reply_markup"], register_callbacks=self.unit_id not in self._units
+                )
                 if kwargs.get("reply_markup") is not None
                 else None
             )
@@ -85,10 +88,14 @@ class InlineMessage:
             )
             if self.unit_id in self._units:
                 unit = self._units[self.unit_id]
-                unit.update(rich_kwargs)
-                if kwargs.get("reply_markup") is not None:
-                    unit["buttons"] = kwargs["reply_markup"]
-                if screen is not None:
+                for key in ("rich_message", "rich_html", "html", "markdown"):
+                    unit.pop(key, None)
+                unit.update(rich_controls=False, buttons=self.inline_manager._normalize_markup(kwargs.get("reply_markup") or []))
+                if markdown is not None:
+                    unit["markdown"] = markdown
+                else:
+                    unit["rich_message"] = compact_html(rich_html) if rich_html is not None else rich_message
+                if screen is not None or unit.get("rich_buttons") or unit.get("reply_input"):
                     self.inline_manager._bind_screen(self.unit_id, screen)
             return self
 

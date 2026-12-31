@@ -305,7 +305,8 @@ class ScreenAndInlineTests(unittest.IsolatedAsyncioTestCase):
         manager = types.SimpleNamespace(
             _units={"unit": {"buttons": []}},
             bot=bot,
-            generate_markup=lambda value: value,
+            generate_markup=lambda value, **kwargs: value,
+            _normalize_markup=lambda value: value,
             _bind_screen=Mock(),
         )
         message = InlineMessage(manager, "unit", "inline-id")

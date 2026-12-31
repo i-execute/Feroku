@@ -430,7 +430,9 @@ class Events(InlineUnit):
                     processing_done.set()
 
     async def _query_help(self: "InlineManager", inline_query: InlineQuery):
-        _help = []
+        rich = self._db.get("Settings", "GLOBAL_RICH", True)
+        results = []
+        lines = []
         for name, fun in self._allmodules.inline_handlers.items():
             if not await self.check_inline_security(
                 func=fun,
@@ -443,22 +445,20 @@ class Events(InlineUnit):
             except Exception:
                 doc = " No docs"
 
-            thumb = None
-
             doc = doc or "No docs"
             title = self.translator.getkey("inline.command").format(name)
-            markup = self.generate_markup({
+            button = {
                 "text": self.translator.getkey("inline.run_command"),
                 "switch_inline_query_current_chat": f"{name} ",
-            })
+            }
             safe_title = utils.escape_html(title)
             safe_doc = utils.escape_html(doc)
-            if self._db.get("Settings", "GLOBAL_RICH", True):
+            if rich:
+                controls, _ = self._rich_controls(button)
                 article = await inline_query.rich_article(
                     title=title,
                     description=doc,
-                    html=f"<b>{safe_title}</b><blockquote>{safe_doc}</blockquote>",
-                    buttons=markup,
+                    html=f"<b>{safe_title}</b><blockquote>{safe_doc}</blockquote>{controls}",
                     id=utils.rand(20),
                 )
             else:
@@ -468,51 +468,30 @@ class Events(InlineUnit):
                     text=f"<b>{safe_title}</b>\n<blockquote expandable>{safe_doc}</blockquote>",
                     parse_mode="HTML",
                     link_preview=False,
-                    thumb=self._web_document(thumb),
-                    buttons=markup,
+                    thumb=self._web_document(None),
+                    buttons=self.generate_markup(button),
                     id=utils.rand(20),
                 )
-            _help.append((
-                article,
-                f" <code>@{self.bot_username} {utils.escape_html(name)}</code>"
-                f" - {safe_doc}\n",
-            ))
+            results.append(article)
+            lines.append(f"<code>@{self.bot_username} {utils.escape_html(name)}</code> - {safe_doc}")
 
-        if not _help:
-            await inline_query.answer(
-                [
-                    await inline_query.builder.article(
-                        title=self.translator.getkey("inline.show_inline_cmds"),
-                        description=self.translator.getkey("inline.no_inline_cmds"),
-                        text=self.translator.getkey("inline.no_inline_cmds_msg"),
-                        parse_mode="HTML",
-                        link_preview=False,
-                        thumb=feroku_image_document(),
-                        id=utils.rand(20),
-                    )
-                ],
-                cache_time=0,
+        if results:
+            description = self.translator.getkey("inline.inline_cmds").format(len(results))
+            text = self.translator.getkey("inline.inline_cmds_msg").format("\n".join(lines))
+        else:
+            description = self.translator.getkey("inline.no_inline_cmds")
+            text = self.translator.getkey("inline.no_inline_cmds_msg")
+        summary = {
+            "title": self.translator.getkey("inline.show_inline_cmds"),
+            "description": description,
+            "id": utils.rand(20),
+        }
+        if rich:
+            overview = await inline_query.rich_article(
+                **summary, html=text.replace("\n", "<br>")
             )
-            return
-
-        await inline_query.answer(
-            [
-                await inline_query.builder.article(
-                    title=self.translator.getkey("inline.show_inline_cmds"),
-                    description=(
-                        self.translator.getkey("inline.inline_cmds").format(len(_help))
-                    ),
-                    text=(
-                        self.translator.getkey("inline.inline_cmds_msg").format(
-                            "\n".join(map(lambda x: x[1], _help))
-                        )
-                    ),
-                    parse_mode="HTML",
-                    link_preview=False,
-                    thumb=feroku_image_document(),
-                    id=utils.rand(20),
-                )
-            ]
-            + [i[0] for i in _help],
-            cache_time=0,
-        )
+        else:
+            overview = await inline_query.builder.article(
+                **summary, text=text, parse_mode="HTML", link_preview=False, thumb=feroku_image_document()
+            )
+        await inline_query.answer([overview, *results], cache_time=0)

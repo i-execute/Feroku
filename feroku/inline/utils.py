@@ -26,6 +26,7 @@ from telethon.errors.rpcerrorlist import (
 
 from .. import utils
 from ..types import FerokuReplyMarkup
+from ..utils.rich import emoji as rich_emoji
 from .tl import make_button
 from .types import InlineCall, InlineUnit
 
@@ -134,7 +135,10 @@ class Utils(InlineUnit):
                     options.update(query=button["switch_inline_query_current_chat"], current_chat=True)
                 elif "switch_inline_query" in button:
                     options["query"] = button["switch_inline_query"]
-                item = str(utils.button(str(button["text"]), **options))
+                label = str(button["text"])
+                if emoji_id := self._get_button_emoji_id(button):
+                    label = rich_emoji(emoji_id) + " " + label
+                item = str(utils.button(label, **options))
                 if button.get("text_button"):
                     if items:
                         blocks.append('<tg-button-row align="center">' + "".join(items) + "</tg-button-row>")
@@ -149,6 +153,8 @@ class Utils(InlineUnit):
     def _generate_markup(
         self: "InlineManager",
         markup_obj: FerokuReplyMarkup | str | None,
+        *,
+        register_callbacks: bool = True,
     ) -> list[list[typing.Any]] | None:
         if not markup_obj:
             return None
@@ -195,7 +201,7 @@ class Utils(InlineUnit):
                         case _ if "callback" in button:
                             btn_kwargs["data"] = button["_callback_data"]
 
-                            if setup_callbacks:
+                            if setup_callbacks and register_callbacks and not isinstance(markup_obj, str):
                                 self._custom_map[button["_callback_data"]] = {
                                     "handler": button["callback"],
                                     "always_allow": button.get("always_allow", [])
@@ -418,7 +424,14 @@ class Utils(InlineUnit):
 
         def commit_unit_update():
             if unit_id is not None and unit_id in self._units:
-                self._units[unit_id].update(pending_unit_update)
+                current = self._units[unit_id]
+                if text is not None or any(value is not None for value in (photo, file, video, audio, gif)):
+                    for key in ("rich_message", "rich_html", "html", "markdown"):
+                        current.pop(key, None)
+                    if current.get("rich_buttons") or current.get("reply_input"):
+                        self._bind_screen(unit_id, None)
+                    current["rich_controls"] = False
+                current.update(pending_unit_update)
 
         if unit:
             chat_id = chat_id or unit.get("chat")
@@ -473,13 +486,14 @@ class Utils(InlineUnit):
             )
         )
 
+        keyboard = self.generate_markup(reply_markup, register_callbacks=unit_id not in self._units)
         if media is None and text is None and reply_markup:
             try:
                 await self.bot.edit_message_reply_markup(
                     inline_message_id=inline_message_id,
                     chat_id=chat_id,
                     message_id=message_id,
-                    reply_markup=self.generate_markup(reply_markup),
+                    reply_markup=keyboard,
                 )
             except Exception:
                 return False
@@ -499,11 +513,7 @@ class Utils(InlineUnit):
                     text,
                     parse_mode="HTML",
                     link_preview=not disable_web_page_preview,
-                    buttons=self.generate_markup(
-                        reply_markup
-                        if isinstance(reply_markup, list)
-                        else unit.get("buttons", [])
-                    ),
+                    buttons=keyboard,
                 )
             except MessageNotModifiedError:
                 commit_unit_update()
@@ -526,11 +536,7 @@ class Utils(InlineUnit):
                             text,
                             parse_mode="HTML",
                             link_preview=not disable_web_page_preview,
-                            buttons=self.generate_markup(
-                                reply_markup
-                                if isinstance(reply_markup, list)
-                                else unit.get("buttons", [])
-                            ),
+                            buttons=keyboard,
                         )
                         commit_unit_update()
                         return True
@@ -550,11 +556,7 @@ class Utils(InlineUnit):
                 parse_mode="HTML",
                 file=media,
                 force_document=kind == "file",
-                buttons=self.generate_markup(
-                    reply_markup
-                    if isinstance(reply_markup, list)
-                    else unit.get("buttons", [])
-                ),
+                buttons=keyboard,
             )
         except FloodWaitError as e:
             logger.info("Sleeping %ss on Telethon FloodWait...", e.seconds)
@@ -618,7 +620,7 @@ class Utils(InlineUnit):
                 self._units[unit_id]["on_unload"]()
 
             if unit_id in self._units:
-                del self._units[unit_id]
+                self._forget_unit(unit_id)
             else:
                 return False
         except Exception:

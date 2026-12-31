@@ -250,3 +250,96 @@ class RichControlTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(bytes(request))
                 self.assertEqual(request.reply_to.reply_to_msg_id, expected)
                 self.assertEqual(request.reply_to.top_msg_id, 77)
+
+    def test_icon_and_escaped_label_survive_rich_conversion(self):
+        button = {
+            "text": "A < B & C",
+            "emoji_id": "5389032763510795246",
+            "style": "primary",
+            "action": "close",
+        }
+        html, rows = self.manager._rich_controls(button)
+        self.assertIn('<tg-emoji emoji-id="5389032763510795246">', html)
+        self.assertIn("</tg-emoji> A &lt; B &amp; C</tg-button>", html)
+        self.assertIn(rows[0][0]["_callback_data"], html)
+        self.assertIn('style="primary"', html)
+
+    async def test_inline_help_uses_global_mode_for_overview_and_run_button(self):
+        from telethon import TelegramClient
+
+        manager = self.manager
+        manager.bot_username = "ExampleBot"
+        manager._db = MagicMock()
+        manager.check_inline_security = AsyncMock(return_value=True)
+        handler = AsyncMock()
+        handler.__doc__ = "Scan <host> & port"
+        for rich in (True, False):
+            for available in (True, False):
+                with self.subTest(rich=rich, available=available):
+                    manager._db.get.return_value = rich
+                    manager._allmodules.inline_handlers = {"ip": handler} if available else {}
+                    builder = SimpleNamespace(_client=TelegramClient, article=AsyncMock())
+                    query = SimpleNamespace(
+                        id=1, sender_id=1, text="", builder=builder, answer=AsyncMock()
+                    )
+                    await manager._query_help(InlineQuery(query))
+                    results = query.answer.await_args.args[0]
+                    self.assertEqual(len(results), 1 + available)
+                    if rich:
+                        builder.article.assert_not_awaited()
+                        for result in results:
+                            self.assertTrue(bytes(result))
+                            self.assertIsNone(result.send_message.reply_markup)
+                        summary = results[0].send_message.rich_message.html
+                        self.assertEqual("@ExampleBot ip" in summary, available)
+                        self.assertNotIn("<br><br>", summary)
+                        if available:
+                            html = results[1].send_message.rich_message.html
+                            self.assertIn("<blockquote>Scan &lt;host&gt; &amp; port</blockquote>", html)
+                            self.assertIn('<tg-button-row', html)
+                            self.assertIn('type="switch_inline_query_current_chat"', html)
+                            self.assertIn('query="ip "', html)
+                    else:
+                        self.assertEqual(builder.article.await_count, len(results))
+                        if available:
+                            details = builder.article.await_args_list[0].kwargs
+                            self.assertIn("<blockquote expandable>", details["text"])
+                            keyboard = TelegramClient.build_reply_markup(details["buttons"])
+                            self.assertTrue(bytes(keyboard))
+                            self.assertEqual(keyboard.rows[0].buttons[0].type.query, "ip ")
+
+    async def test_form_edits_replace_controls_without_leaking_callbacks(self):
+        manager = self.manager
+        manager.generate_markup({"text": "Standalone", "callback": AsyncMock()})
+        standalone = dict(manager._custom_map)
+        self.assertEqual(len(standalone), 1)
+        form = await system_ui.form(
+            self.module, "Start", 1, reply_markup={"text": "Open", "action": "close"}, force_me=True
+        )
+        unit = manager._units[form.unit_id]
+        for rich in (False, False, True, True, False):
+            self.module.config["RICH_MODE"] = rich
+            callback = AsyncMock()
+            await system_ui.edit(
+                self.module, form, "Next", reply_markup={"text": "Go", "callback": callback}
+            )
+            self.assertEqual(manager._custom_map, standalone)
+            self.assertEqual(unit["rich_controls"], rich)
+            token = unit["buttons"][0][0]["_callback_data"]
+            if rich:
+                self.assertEqual(unit["rich_message"], self.request())
+                self.assertIn(token, unit["rich_message"])
+            else:
+                self.assertNotIn("rich_message", unit)
+            call = SimpleNamespace(
+                sender_id=1, via_inline=True, data=token.encode(), query=SimpleNamespace(msg_id=self.inline_id),
+                chat_id=None, message_id=None, id=1, answer=AsyncMock(),
+            )
+            await manager._callback_query_handler(call)
+            callback.assert_awaited_once()
+        self.module.config["RICH_MODE"] = True
+        await system_ui.edit(self.module, form, "Done", reply_markup=[])
+        self.assertFalse(unit["rich_controls"])
+        self.assertEqual(unit["rich_message"], "Done")
+        self.assertEqual(unit["buttons"], [])
+        self.assertEqual(manager._custom_map, standalone)
