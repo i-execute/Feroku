@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="264" height="56" viewBox="0 0 264 56" role="img" aria-label="@I_execute">
       <rect x=".5" y=".5" width="263" height="55" rx="18" fill="#20506d" stroke="#585f99"/>
-      <circle cx="30" cy="28" r="18" fill="#e6e2ff" opacity=".10"/>
+      <circle cx="30" cy="28" r="20" fill="#e6e2ff" opacity=".14"/>
       <g fill="none" stroke="#faf9ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path transform="translate(18 16)" d="M2 10 22 3l-4 18-7-6-4 3v-6l11-6-9 8"/>
+        <path transform="translate(16.8 14.8) scale(1.1)" d="M21.7 3.2 2.8 10.6q-1.6.7.1 1.3l4.7 1.5 10.1-6.2-7.5 7.3 7.3 5.3q1.2.9 1.6-.7L22.5 4q.2-1.2-.8-.8Z"/>
         <path d="M231 34l12-12m-11 0h11v11" opacity=".75"/>
       </g>
       <text x="59" y="34" fill="#faf9ff" font-family="Arial,sans-serif" font-size="19" font-weight="600">@I_execute</text>

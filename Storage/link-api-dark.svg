@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="264" height="56" viewBox="0 0 264 56" role="img" aria-label="API credentials">
       <rect x=".5" y=".5" width="263" height="55" rx="18" fill="#3a3366" stroke="#585f99"/>
-      <circle cx="30" cy="28" r="18" fill="#e6e2ff" opacity=".10"/>
+      <circle cx="30" cy="28" r="20" fill="#e6e2ff" opacity=".14"/>
       <g fill="none" stroke="#faf9ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path transform="translate(18 16)" d="M14 13a6 6 0 1 0-3-3L2 19v3h5v-3h3v-2z M17 7h.1"/>
+        <path transform="translate(16.8 14.8) scale(1.1)" d="M14 13a6 6 0 1 0-3-3L2 19v3h5v-3h3v-2z M17 7h.1"/>
         <path d="M231 34l12-12m-11 0h11v11" opacity=".75"/>
       </g>
       <text x="59" y="34" fill="#faf9ff" font-family="Arial,sans-serif" font-size="19" font-weight="600">API credentials</text>

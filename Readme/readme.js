@@ -264,8 +264,8 @@
       add(tr.h + 10, tr.svg);
       const angle = node.key === "install" ? 205 : 155;
       const pairs = theme === "dark"
-        ? [["#a7dafa","#d5b6ff"],["#ffbeda","#98d8ff"],["#c4b4ff","#ffbeda"]]
-        : [["#3263aa","#7153bc"],["#a34579","#3263aa"],["#7153bc","#a34579"]];
+        ? [["#89b3cd","#af95d1"],["#d19cb3","#7db1d1"],["#a194d1","#d19cb3"]]
+        : [["#29518b","#5d449a"],["#863963","#29518b"],["#5d449a","#863963"]];
       const [primary,tertiary] = pairs[node.key==="features"?0:node.key==="install"?1:2];
       parts.push(mechanism(786, 44, 18, [angle], {...pal,primary,tertiary}));
       parts.push(sparkle(737, 44, 8, pal.primary));
@@ -329,8 +329,8 @@
     opts = opts || {};
     theme = theme === "dark" ? "dark" : "light";
     const t = {...T.PALETTES[theme], ...(theme === "dark"
-      ? {surfaceContainer:"#1c3061",primary:"#9edbff",secondary:"#ffbfdf",tertiary:"#c7adff",primaryContainer:"#5862ac",secondaryContainer:"#202c5c",onPrimaryContainer:"#ffffff",onSecondaryContainer:"#e3e7ff",onSurfaceVariant:"#eef0ff"}
-      : {surfaceContainer:"#abc5ef",primary:"#3263aa",secondary:"#a34579",tertiary:"#7153bc",primaryContainer:"#b3befb",secondaryContainer:"#eef0ff",onPrimaryContainer:"#212758",onSecondaryContainer:"#30366b",onSurfaceVariant:"#30345c",outlineVariant:"#aeb9ee"})};
+      ? {surfaceContainer:"#1c3061",primary:"#82b4d1",secondary:"#d19db7",tertiary:"#a38ed1",primaryContainer:"#5862ac",secondaryContainer:"#202c5c",onPrimaryContainer:"#ffffff",onSecondaryContainer:"#e3e7ff",onSurfaceVariant:"#eef0ff"}
+      : {surfaceContainer:"#abc5ef",primary:"#29518b",secondary:"#863963",tertiary:"#5d449a",primaryContainer:"#b3befb",secondaryContainer:"#eef0ff",onPrimaryContainer:"#212758",onSecondaryContainer:"#30366b",onSurfaceVariant:"#30345c",outlineVariant:"#aeb9ee"})};
     var uid = opts.uid || "h" + Math.random().toString(36).slice(2, 8);
     var H = 216;
     var s = svgOpen(uid, H, "Feroku · Telegram userbot for developers").replace("@font-face{", "@font-face{font-display:swap;");
@@ -390,10 +390,10 @@
   }
 
   const symbols = {
-    profile: "M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0",
-    telegram: "M2 10 22 3l-4 18-7-6-4 3v-6l11-6-9 8",
+    profile: "M16 7.5a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-1a8 5 0 0 1 16 0v1",
+    telegram: "M21.7 3.2 2.8 10.6q-1.6.7.1 1.3l4.7 1.5 10.1-6.2-7.5 7.3 7.3 5.3q1.2.9 1.6-.7L22.5 4q.2-1.2-.8-.8Z",
     modules: "m12 2 9 5-9 5-9-5z M3 12l9 5 9-5 M3 17l9 5 9-5",
-    install: "M12 2v13m-5-5 5 5 5-5 M3 15v5h18v-5",
+    install: "M12 2.5V15M7 10l5 5 5-5M3 15v3q0 3 3 3h12q3 0 3-3v-3",
     bot: "M12 3v4 M5 7h14q2 0 2 2v9q0 2-2 2H5q-2 0-2-2V9q0-2 2-2 M8 12v2m8-2v2 M10 17h4",
     api: "M14 13a6 6 0 1 0-3-3L2 19v3h5v-3h3v-2z M17 7h.1",
     license: "M5 2h10l4 4v16H5z M14 2v5h5 M9 11h6m-6 4h6"
@@ -417,9 +417,9 @@
     const fg = t.onSurfaceVariant;
     return `<svg xmlns="http://www.w3.org/2000/svg" width="264" height="56" viewBox="0 0 264 56" role="img" aria-label="${esc(label)}">
       <rect x=".5" y=".5" width="263" height="55" rx="18" fill="${bg}" stroke="${t.outlineVariant}"/>
-      <circle cx="30" cy="28" r="18" fill="${t.primary}" opacity=".10"/>
+      <circle cx="30" cy="28" r="20" fill="${t.primary}" opacity=".14"/>
       <g fill="none" stroke="${fg}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path transform="translate(18 16)" d="${symbols[id]}"/>
+        <path transform="translate(16.8 14.8) scale(1.1)" d="${symbols[id]}"/>
         <path d="M231 34l12-12m-11 0h11v11" opacity=".75"/>
       </g>
       <text x="59" y="34" fill="${fg}" font-family="Arial,sans-serif" font-size="19" font-weight="600">${esc(label)}</text>
