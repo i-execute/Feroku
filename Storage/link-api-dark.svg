@@ -5,5 +5,5 @@
         <path transform="translate(18 16)" d="M14 13a6 6 0 1 0-3-3L2 19v3h5v-3h3v-2z M17 7h.1"/>
         <path d="M231 34l12-12m-11 0h11v11" opacity=".75"/>
       </g>
-      <text x="59" y="34" fill="#c7c5d0" font-family="Arial,sans-serif" font-size="18" font-weight="500">API credentials</text>
+      <text x="59" y="34" fill="#c7c5d0" font-family="Arial,sans-serif" font-size="19" font-weight="600">API credentials</text>
     </svg>

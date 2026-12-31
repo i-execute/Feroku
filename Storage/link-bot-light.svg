@@ -5,5 +5,5 @@
         <path transform="translate(18 16)" d="M12 3v4 M5 7h14q2 0 2 2v9q0 2-2 2H5q-2 0-2-2V9q0-2 2-2 M8 12v2m8-2v2 M10 17h4"/>
         <path d="M231 34l12-12m-11 0h11v11" opacity=".75"/>
       </g>
-      <text x="59" y="34" fill="#46464f" font-family="Arial,sans-serif" font-size="18" font-weight="500">Create a bot</text>
+      <text x="59" y="34" fill="#46464f" font-family="Arial,sans-serif" font-size="19" font-weight="600">Create a bot</text>
     </svg>

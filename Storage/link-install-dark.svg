@@ -5,5 +5,5 @@
         <path transform="translate(18 16)" d="M12 2v13m-5-5 5 5 5-5 M3 15v5h18v-5"/>
         <path d="M231 34l12-12m-11 0h11v11" opacity=".75"/>
       </g>
-      <text x="59" y="34" fill="#c7c5d0" font-family="Arial,sans-serif" font-size="18" font-weight="500">Installation script</text>
+      <text x="59" y="34" fill="#c7c5d0" font-family="Arial,sans-serif" font-size="19" font-weight="600">Installation script</text>
     </svg>

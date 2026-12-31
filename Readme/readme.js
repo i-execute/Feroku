@@ -99,7 +99,7 @@
     var s = '<rect x="' + n(x) + '" y="' + n(y) + '" width="' + w + '" height="' + h +
       '" rx="12" fill="' + (o.fill || "none") + '"/>';
     s += text(x + w / 2, y + h / 2 + size * 0.36, label, {
-      size: size, weight: weight, fill: o.textFill, anchor: "middle", cls: "fade", delay: o.delay
+      size: size, weight: weight, fill: o.textFill, anchor: "middle"
     });
     return { svg: s, w: w };
   }
@@ -325,7 +325,7 @@
     var t = T.PALETTES[theme];
     var uid = opts.uid || "h" + Math.random().toString(36).slice(2, 8);
     var H = 216;
-    var s = svgOpen(uid, H, "Feroku · Telegram userbot for developers");
+    var s = svgOpen(uid, H, "Feroku · Telegram userbot for developers").replace("@font-face{", "@font-face{font-display:swap;");
     s += '<clipPath id="' + uid + '-c"><rect x="0" y="0" width="' + W + '" height="' + H + '" rx="32"/></clipPath>';
     s += '<g clip-path="url(#' + uid + '-c)">';
     var heroStroke = theme === "light" ? ' stroke="' + t.outlineVariant + '" stroke-width="1.5"' : "";
@@ -340,9 +340,9 @@
     s += sparkle(622, 178, 6, tint);
     s += "</g>";
     s += assets().forge.replace('width="512" height="512"', 'x="30" y="28" width="114" height="114"');
-    s += text(170, 82, "Feroku", { size: 56, weight: 700, fill: theme === "dark" ? "#c4b8ff" : "#655b9b", cls: "up", delay: 0.05 });
+    s += text(170, 82, "Feroku", { size: 56, weight: 700, fill: theme === "dark" ? "#c4b8ff" : "#655b9b" });
     s += text(172, 121, "A Telegram userbot for developers", {
-      size: 23, weight: 500, fill: t.onSurfaceVariant, cls: "up", delay: 0.15
+      size: 23, weight: 500, fill: t.onSurfaceVariant
     });
     var chips = ["Python 3.10+", "Telethon", "Rich messages", "Inline UI", "Linux"];
     var x = 28;
@@ -350,7 +350,6 @@
       var r = chip(x, 156, c, {
         fill: i === 0 ? t.primaryContainer : t.secondaryContainer,
         textFill: i === 0 ? t.onPrimaryContainer : t.onSecondaryContainer,
-        delay: 0.35 + i * 0.08
       });
       s += r.svg;
       x += r.w + 8;
@@ -383,6 +382,7 @@
   }
 
   const symbols = {
+    profile: "M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0",
     telegram: "M2 10 22 3l-4 18-7-6-4 3v-6l11-6-9 8",
     modules: "m12 2 9 5-9 5-9-5z M3 12l9 5 9-5 M3 17l9 5 9-5",
     install: "M12 2v13m-5-5 5 5 5-5 M3 15v5h18v-5",
@@ -402,15 +402,15 @@
         <path transform="translate(18 16)" d="${symbols[id]}"/>
         <path d="M231 34l12-12m-11 0h11v11" opacity=".75"/>
       </g>
-      <text x="59" y="34" fill="${fg}" font-family="Arial,sans-serif" font-size="18" font-weight="500">${esc(label)}</text>
+      <text x="59" y="34" fill="${fg}" font-family="Arial,sans-serif" font-size="19" font-weight="600">${esc(label)}</text>
     </svg>`;
   }
 
   function buttons(items, prefix) {
-    return '<p align="center">' + items.map(([id, label, url]) => {
+    return '<p align="center">' + items.map(([id, label, url], index) => {
       const file = prefix + "Storage/link-" + id;
       const href = url === "LICENSE" ? prefix + url : url;
-      return `<a href="${href}"><picture><source media="(prefers-color-scheme: dark)" srcset="${file}-dark.svg"><img src="${file}-light.svg" alt="${esc(label)}" width="31%"></picture></a>`;
+      return `${items.length===4 && index===2 ? "<br>" : ""}<a href="${href}"><picture><source media="(prefers-color-scheme: dark)" srcset="${file}-dark.svg"><img src="${file}-light.svg" alt="${esc(label)}" width="${items.length===4 ? 48 : 31}%"></picture></a>`;
     }).join(" ") + "</p>";
   }
 
@@ -423,7 +423,7 @@
     });
     return [
       { type: "image", key: "hero", width: 840, center: true, alt: "Feroku · A Telegram userbot for developers" },
-      links(["telegram", "@I_execute", "https://t.me/I_execute"], ["modules", "Module catalog", "https://github.com/i-execute/Modules"], ["install", "Installation script", installer]),
+      links(["telegram", "@I_execute", "https://t.me/I_execute"], ["modules", "Module catalog", "https://github.com/i-execute/Modules"], ["install", "Installation script", installer], ["profile", "i-execute", "https://github.com/i-execute"]),
       section("features", "Features", [
         { type: "p", text: "Build **Python modules** for Telegram. Handle messages, design inline forms and reload your code without restarting Feroku." },
         { type: "ul", items: [
