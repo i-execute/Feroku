@@ -19,7 +19,7 @@ def response(text, status=200):
     return result
 
 
-class InstallerDownloads(unittest.IsolatedAsyncioTestCase):
+class InstallerDownloadTests(unittest.IsolatedAsyncioTestCase):
     def test_module_list_grid_and_pagination(self):
         installer = Installer()
         installer.config["MODULE_REPOSITORIES"] = [REPO]

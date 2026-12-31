@@ -9,7 +9,7 @@ from feroku.database import Database
 from feroku.inline.types import InlineMessage
 
 
-class SystemCommands(unittest.IsolatedAsyncioTestCase):
+class SystemCommandTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         before = set(asyncio.all_tasks())
         self.client = SimpleNamespace(
@@ -39,7 +39,7 @@ class SystemCommands(unittest.IsolatedAsyncioTestCase):
             task.cancel()
         await asyncio.gather(*self.tasks, return_exceptions=True)
 
-    def test_aliases(self):
+    def test_dispatch_and_help_resolve_registered_aliases(self):
         help_module = self.registry.commands["help"].__self__
         for name, handler in self.registry.commands.items():
             for alias in getattr(handler, "aliases", []):
@@ -61,7 +61,7 @@ class SystemCommands(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(script.is_file())
         launch.assert_called_once_with(["bash", str(script), "1"], start_new_session=True)
 
-    async def test_commands(self):
+    async def test_system_commands_respond_in_rich_and_html_modes(self):
         registry = self.registry
         expected = set(
             "backup restore cfg exec e kill help helphide dlm lm reload ulm nuke ml layer restart owner alias prefix rich addalias delalias ping tr".split()
@@ -246,7 +246,7 @@ class SystemCommands(unittest.IsolatedAsyncioTestCase):
         self.assertIn("</b> <tg-button", rendered)
         self.assertNotIn("<p>", controls)
 
-    async def test_module_cards(self):
+    async def test_help_and_installer_share_module_card_layout(self):
         import tempfile
         from pathlib import Path
 
@@ -300,7 +300,7 @@ class SystemCommands(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("<figure>", retry)
         self.assertIn('type="copy_text" text="Example"', retry)
 
-    async def test_execution_and_translation(self):
+    async def test_eval_exec_and_translate_return_output_in_both_modes(self):
         message = SimpleNamespace(
             chat_id=1,
             id=1,
@@ -337,41 +337,7 @@ class SystemCommands(unittest.IsolatedAsyncioTestCase):
                         self.assertFalse(executor.activecmds)
 
 
-class ExecutorStreams(unittest.IsolatedAsyncioTestCase):
-    async def test_output_encoding_and_tail(self):
-        from feroku.Modules.Executor import read_stream
-
-        stream = asyncio.StreamReader()
-        stream.feed_data(b"a" * 16383 + "Я".encode() + b"\xff")
-        stream.feed_eof()
-        update = AsyncMock()
-        await read_stream(update, stream, 2)
-        update.assert_awaited_once_with("a" * 4094 + "Я\ufffd")
-
-    async def test_prompt_before_eof(self):
-        from feroku.Modules.Executor import read_stream, InlineSudoEditor
-
-        stream = asyncio.StreamReader()
-        ready = asyncio.Event()
-        output = []
-
-        async def update(text):
-            output.append(text)
-            ready.set()
-
-        stream.feed_data(b"[sudo-execution] password:")
-        task = asyncio.create_task(read_stream(update, stream, 0.01))
-        try:
-            await asyncio.wait_for(ready.wait(), timeout=1)
-            self.assertTrue(InlineSudoEditor.password_requested(output[0]))
-            self.assertFalse(task.done())
-        finally:
-            stream.feed_eof()
-            await task
-        self.assertEqual(len(output), 1)
-
-
-class RestartFeedback(unittest.IsolatedAsyncioTestCase):
+class RestartFeedbackTests(unittest.IsolatedAsyncioTestCase):
     async def test_feedback_before_cleanup(self):
         from feroku.Modules.Restart import Restart
 

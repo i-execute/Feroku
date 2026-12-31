@@ -10,7 +10,7 @@ from feroku.inline.tl import TelethonBot
 from feroku.inline.types import InlineQuery
 
 
-class RichControls(unittest.IsolatedAsyncioTestCase):
+class RichControlTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         client = SimpleNamespace(
             feroku_me=SimpleNamespace(premium=True),

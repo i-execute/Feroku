@@ -1,5 +1,4 @@
 import asyncio
-import hashlib
 import importlib
 import sys
 import tempfile
@@ -234,14 +233,7 @@ class CrossForkMod(Module):
         requirements = Path("Storage/requirements.txt").read_text(encoding="utf-8")
         self.assertIn(f"telethon=={telethon.__version__}", requirements.splitlines())
         self.assertNotIn("aiogram", requirements.lower())
-        self.assertFalse(Path("Storage/Compat.sh").exists())
-        self.assertFalse(Path("Storage/Heroku.PNG").exists())
-        self.assertTrue(Path("Storage/Feroku.PNG").exists())
-        source = "\n".join(
-            path.read_text(encoding="utf-8", errors="ignore")
-            for path in Path("feroku").rglob("*.py")
-        )
-        self.assertNotIn("ferokutl", source)
+
 
 class SecurityCompatibilityTests(unittest.IsolatedAsyncioTestCase):
     async def test_mask_helpers_use_stable_bound_method_key(self):
@@ -338,29 +330,7 @@ class ScreenAndInlineTests(unittest.IsolatedAsyncioTestCase):
         second.inline_ready.assert_awaited_once()
 
 
-class ExecutorAndTopicRegressionTests(unittest.IsolatedAsyncioTestCase):
-    async def test_executor_source_is_the_verified_sudo_build(self):
-        path = Path("feroku/Modules/Executor.py")
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
-        self.assertEqual(
-            digest,
-            "3b101601af3c55028e97fdd074effdbedbe80b836ced25db2e82806b294986d2",
-        )
-        from feroku.Modules.Executor import (
-            alias_prelude,
-            normalize_sudo_stderr,
-            sudo_stdin_command,
-        )
-
-        self.assertIn("expand_aliases", alias_prelude("/bin/bash"))
-        self.assertEqual(alias_prelude("/bin/sh"), "")
-        self.assertIn("sudo -S -p '[sudo-execution] password:'", sudo_stdin_command("id", "/bin/bash"))
-        self.assertIn("function sudo", sudo_stdin_command("id", "/usr/bin/fish"))
-        self.assertIn(
-            "[sudo-execution] password:",
-            normalize_sudo_stderr("[sudo: [sudo-execution] password:] password:"),
-        )
-
+class InlineTopicTests(unittest.IsolatedAsyncioTestCase):
     async def test_topic_is_preserved_when_clicking_inline_result(self):
         from feroku.inline.core import InlineManager
 

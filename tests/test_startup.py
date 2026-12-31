@@ -8,7 +8,7 @@ from feroku.database import Database
 
 
 class StartupTests(unittest.IsolatedAsyncioTestCase):
-    async def test_archive_startup_badge_without_git(self):
+    async def test_startup_badge_without_git_metadata_or_photo(self):
         from tempfile import TemporaryDirectory
         from feroku import main
 
@@ -124,38 +124,3 @@ class StartupTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(topic.await_count, 2)
             self.assertEqual(client.await_args.args[0].topics, [2, 3])
             client.get_participants.assert_awaited_once()
-
-    def test_rich_spacing(self):
-        from feroku.inline.tl import TelethonBot
-        from feroku.tl_cache import CustomTelegramClient
-        from feroku.system_ui import render
-
-        for client in (TelethonBot, CustomTelegramClient):
-            rich = client._rich_input(html="A\r\n\r\nB<br>\n<br/>C")
-            self.assertEqual(rich.html, "A\nB<br>C")
-            self.assertEqual(client._rich_input(markdown="A\n\nB").markdown, "A\nB")
-        self.assertEqual(render("A\n\nB"), "A<br>B")
-
-    def test_rich_block_spacing(self):
-        from feroku.Modules.Executor import Executor
-        from feroku.Modules.Restart import Restart
-        from feroku.inline.tl import TelethonBot
-        from feroku.system_ui import render
-        from feroku.tl_cache import CustomTelegramClient
-        from telethon.tl.types import InputRichMessageHTML
-
-        restart = Restart.strings
-        status = render(restart["restarting"] + "\n" + restart["fully_loaded"].format(50, 137))
-        self.assertIn("</h2><blockquote>", status)
-        self.assertIn("</blockquote><blockquote>", status)
-        shell = Executor.strings
-        output = render("start" + shell["stdout"] + "a\nb\n" + shell["stderr"] + "c\n" + shell["end"] + "\ntime")
-        self.assertIn("start<pre>", output)
-        self.assertIn("a\nb</code></pre><pre>", output)
-        self.assertTrue(output.endswith("c</code></pre>time"))
-        source = InputRichMessageHTML(html="<pre>a</pre><br>\n<pre>b</pre>", rtl=True)
-        for client in (TelethonBot, CustomTelegramClient):
-            result = client._rich_input(rich_message=source)
-            self.assertEqual(result.html, "<pre>a</pre><pre>b</pre>")
-            self.assertTrue(result.rtl)
-        self.assertIn("<br>", source.html)

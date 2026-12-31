@@ -11,7 +11,7 @@ from feroku import tui
 from feroku.qr_card import render_qr
 
 
-class TerminalSetup(unittest.TestCase):
+class TerminalSetupTests(unittest.TestCase):
     def test_setup_and_returning_user(self):
         with (
             tempfile.TemporaryDirectory() as directory,
@@ -43,7 +43,7 @@ class TerminalSetup(unittest.TestCase):
                 self.assertEqual(len(image.crop((90, y, 630, y + 1)).getcolors()), 1)
 
 
-class GuidedSetup(unittest.IsolatedAsyncioTestCase):
+class GuidedSetupTests(unittest.IsolatedAsyncioTestCase):
     def screen(self, keys, width=68):
         import curses
         from unittest.mock import MagicMock
