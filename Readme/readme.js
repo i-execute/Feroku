@@ -242,8 +242,8 @@
     opts = opts || {};
     theme = theme === "dark" ? "dark" : "light";
     const pal = {...T.PALETTES[theme], ...(theme === "dark"
-      ? {surfaceContainer:"#242b53",outlineVariant:"#46508a",onSurface:"#f0efff",onSurfaceVariant:"#d9defd"}
-      : {surfaceContainer:"#e6e9ff",outlineVariant:"#bac4f1",onSurface:"#20254b",onSurfaceVariant:"#363e69"})};
+      ? {surfaceContainer:"#162443",outlineVariant:"#46508a",onSurface:"#f0efff",onSurfaceVariant:"#d9defd"}
+      : {surfaceContainer:"#ceddf6",outlineVariant:"#bac4f1",onSurface:"#20254b",onSurfaceVariant:"#363e69"})};
     var uid = opts.uid || "b" + Math.random().toString(36).slice(2, 8);
     var PAD = 32;
     var INNER = W - PAD * 2;
@@ -329,8 +329,8 @@
     opts = opts || {};
     theme = theme === "dark" ? "dark" : "light";
     const t = {...T.PALETTES[theme], ...(theme === "dark"
-      ? {surfaceContainer:"#2d407b",primary:"#9edbff",secondary:"#ffbfdf",tertiary:"#c7adff",primaryContainer:"#5862ac",secondaryContainer:"#202c5c",onPrimaryContainer:"#ffffff",onSecondaryContainer:"#e3e7ff",onSurfaceVariant:"#eef0ff"}
-      : {surfaceContainer:"#c7d9ff",primary:"#3263aa",secondary:"#a34579",tertiary:"#7153bc",primaryContainer:"#b3befb",secondaryContainer:"#eef0ff",onPrimaryContainer:"#212758",onSecondaryContainer:"#30366b",onSurfaceVariant:"#30345c",outlineVariant:"#aeb9ee"})};
+      ? {surfaceContainer:"#1c3061",primary:"#9edbff",secondary:"#ffbfdf",tertiary:"#c7adff",primaryContainer:"#5862ac",secondaryContainer:"#202c5c",onPrimaryContainer:"#ffffff",onSecondaryContainer:"#e3e7ff",onSurfaceVariant:"#eef0ff"}
+      : {surfaceContainer:"#abc5ef",primary:"#3263aa",secondary:"#a34579",tertiary:"#7153bc",primaryContainer:"#b3befb",secondaryContainer:"#eef0ff",onPrimaryContainer:"#212758",onSecondaryContainer:"#30366b",onSurfaceVariant:"#30345c",outlineVariant:"#aeb9ee"})};
     var uid = opts.uid || "h" + Math.random().toString(36).slice(2, 8);
     var H = 216;
     var s = svgOpen(uid, H, "Feroku · Telegram userbot for developers").replace("@font-face{", "@font-face{font-display:swap;");
@@ -401,11 +401,19 @@
 
   function buttonSvg([id, label], theme) {
     const dark = theme === "dark";
-    const violet = ["modules","profile","api"].includes(id);
+    const colors = {
+      telegram: ["#20506d", "#95c6dc"],
+      modules: ["#3e3b80", "#b3b5f0"],
+      install: ["#283f7e", "#9fbaf2"],
+      profile: ["#503772", "#c4ade6"],
+      bot: ["#25465f", "#a3c8dc"],
+      api: ["#3a3366", "#c1b9ea"],
+      license: ["#263865", "#a9bcea"]
+    };
     const t = dark
-      ? {primary:"#e6e2ff",onSurfaceVariant:"#faf9ff",outlineVariant:"#7379b9"}
-      : {primary:"#493e9c",onSurfaceVariant:"#24295b",outlineVariant:"#a6b0ec"};
-    const bg = dark ? (violet?"#51478e":"#384f94") : (violet?"#d9ceff":"#c5d6ff");
+      ? {primary:"#e6e2ff",onSurfaceVariant:"#faf9ff",outlineVariant:"#585f99"}
+      : {primary:"#493e9c",onSurfaceVariant:"#24295b",outlineVariant:"#909cd5"};
+    const bg = colors[id][dark ? 0 : 1];
     const fg = t.onSurfaceVariant;
     return `<svg xmlns="http://www.w3.org/2000/svg" width="264" height="56" viewBox="0 0 264 56" role="img" aria-label="${esc(label)}">
       <rect x=".5" y=".5" width="263" height="55" rx="18" fill="${bg}" stroke="${t.outlineVariant}"/>
