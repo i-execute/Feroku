@@ -83,7 +83,7 @@ class Installer(loader.Module):
         "no_module": "<b>Can't download module from this link.</b>",
         "confirm_nuke": "<b>This will fully remove the userbot: stop services and tunnels, remove this installation, account module data and temporary files.</b>",
         "nuke": "Remove userbot",
-        "nuking": "<b>Removing userbot...</b>",
+        "nuking": "<b>You chose this, champ.</b>",
         "dlmall_no_repo": "<b>Add at least one modules repository:</b> <code>.cfg Installer MODULE_REPOSITORIES &lt;url&gt;</code>",
         "dlmall_start": "<b>Installing all modules from</b> <code>{}</code>",
         "dlmall_progress": "<b>Downloading {}/{}</b>\n<blockquote>{}</blockquote>",

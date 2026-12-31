@@ -207,7 +207,7 @@ async def send_qr_recovery(api_id: int, api_hash: str) -> bool:
                 if await bot.confirm_nuke() != "confirm":
                     continue
                 await bot.send(
-                    "<b>Removing Feroku</b>\n"
+                    "<b>You chose this, champ.</b>\n"
                     "<blockquote>Stopping the service.</blockquote>"
                 )
                 await bot.close()
