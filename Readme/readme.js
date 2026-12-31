@@ -241,7 +241,9 @@
   function blockSvg(node, theme, opts) {
     opts = opts || {};
     theme = theme === "dark" ? "dark" : "light";
-    var pal = T.PALETTES[theme];
+    const pal = {...T.PALETTES[theme], ...(theme === "dark"
+      ? {surfaceContainer:"#242b53",outlineVariant:"#46508a",onSurface:"#f0efff",onSurfaceVariant:"#d9defd"}
+      : {surfaceContainer:"#e6e9ff",outlineVariant:"#bac4f1",onSurface:"#20254b",onSurfaceVariant:"#363e69"})};
     var uid = opts.uid || "b" + Math.random().toString(36).slice(2, 8);
     var PAD = 32;
     var INNER = W - PAD * 2;
@@ -261,7 +263,11 @@
       var tr = paintLines(PAD, y, tLines, pal, 38);
       add(tr.h + 10, tr.svg);
       const angle = node.key === "install" ? 205 : 155;
-      parts.push(mechanism(786, 44, 18, [angle], pal));
+      const pairs = theme === "dark"
+        ? [["#a7dafa","#d5b6ff"],["#ffbeda","#98d8ff"],["#c4b4ff","#ffbeda"]]
+        : [["#3263aa","#7153bc"],["#a34579","#3263aa"],["#7153bc","#a34579"]];
+      const [primary,tertiary] = pairs[node.key==="features"?0:node.key==="install"?1:2];
+      parts.push(mechanism(786, 44, 18, [angle], {...pal,primary,tertiary}));
       parts.push(sparkle(737, 44, 8, pal.primary));
       const start = PAD + Math.ceil(est(node.title, 30, 700)) + 48;
       parts.push(`<g stroke="${pal.primary}" opacity=".38" fill="none" stroke-linecap="round">
@@ -322,7 +328,9 @@
   function heroSvg(theme, opts) {
     opts = opts || {};
     theme = theme === "dark" ? "dark" : "light";
-    var t = T.PALETTES[theme];
+    const t = {...T.PALETTES[theme], ...(theme === "dark"
+      ? {surfaceContainer:"#2d407b",primary:"#9edbff",secondary:"#ffbfdf",tertiary:"#c7adff",primaryContainer:"#5862ac",secondaryContainer:"#202c5c",onPrimaryContainer:"#ffffff",onSecondaryContainer:"#e3e7ff",onSurfaceVariant:"#eef0ff"}
+      : {surfaceContainer:"#c7d9ff",primary:"#3263aa",secondary:"#a34579",tertiary:"#7153bc",primaryContainer:"#b3befb",secondaryContainer:"#eef0ff",onPrimaryContainer:"#212758",onSecondaryContainer:"#30366b",onSurfaceVariant:"#30345c",outlineVariant:"#aeb9ee"})};
     var uid = opts.uid || "h" + Math.random().toString(36).slice(2, 8);
     var H = 216;
     var s = svgOpen(uid, H, "Feroku · Telegram userbot for developers").replace("@font-face{", "@font-face{font-display:swap;");
@@ -340,7 +348,7 @@
     s += sparkle(622, 178, 6, tint);
     s += "</g>";
     s += assets().forge.replace('width="512" height="512"', 'x="30" y="28" width="114" height="114"');
-    s += text(170, 82, "Feroku", { size: 56, weight: 700, fill: theme === "dark" ? "#c4b8ff" : "#655b9b" });
+    s += text(170, 82, "Feroku", { size: 56, weight: 700, fill: theme === "dark" ? "#f0eaff" : "#3e3887" });
     s += text(172, 121, "A Telegram userbot for developers", {
       size: 23, weight: 500, fill: t.onSurfaceVariant
     });
@@ -392,8 +400,12 @@
   };
 
   function buttonSvg([id, label], theme) {
-    const t = T.PALETTES[theme];
-    const bg = t.surfaceContainer;
+    const dark = theme === "dark";
+    const violet = ["modules","profile","api"].includes(id);
+    const t = dark
+      ? {primary:"#e6e2ff",onSurfaceVariant:"#faf9ff",outlineVariant:"#7379b9"}
+      : {primary:"#493e9c",onSurfaceVariant:"#24295b",outlineVariant:"#a6b0ec"};
+    const bg = dark ? (violet?"#51478e":"#384f94") : (violet?"#d9ceff":"#c5d6ff");
     const fg = t.onSurfaceVariant;
     return `<svg xmlns="http://www.w3.org/2000/svg" width="264" height="56" viewBox="0 0 264 56" role="img" aria-label="${esc(label)}">
       <rect x=".5" y=".5" width="263" height="55" rx="18" fill="${bg}" stroke="${t.outlineVariant}"/>

@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="264" height="56" viewBox="0 0 264 56" role="img" aria-label="API credentials">
-      <rect x=".5" y=".5" width="263" height="55" rx="18" fill="#efedf4" stroke="#c7c5d0"/>
-      <circle cx="30" cy="28" r="18" fill="#545a92" opacity=".10"/>
-      <g fill="none" stroke="#46464f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x=".5" y=".5" width="263" height="55" rx="18" fill="#d9ceff" stroke="#a6b0ec"/>
+      <circle cx="30" cy="28" r="18" fill="#493e9c" opacity=".10"/>
+      <g fill="none" stroke="#24295b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path transform="translate(18 16)" d="M14 13a6 6 0 1 0-3-3L2 19v3h5v-3h3v-2z M17 7h.1"/>
         <path d="M231 34l12-12m-11 0h11v11" opacity=".75"/>
       </g>
-      <text x="59" y="34" fill="#46464f" font-family="Arial,sans-serif" font-size="19" font-weight="600">API credentials</text>
+      <text x="59" y="34" fill="#24295b" font-family="Arial,sans-serif" font-size="19" font-weight="600">API credentials</text>
     </svg>
