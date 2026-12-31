@@ -17,18 +17,6 @@ from .._compat_database import prepare_backup_database
 logger = logging.getLogger(__name__)
 
 
-def _without_inline_bot_token(value):
-    if not isinstance(value, dict):
-        return value
-    result = dict(value)
-    inline = result.get("feroku.inline")
-    if isinstance(inline, dict):
-        inline = dict(inline)
-        inline.pop("bot_token", None)
-        result["feroku.inline"] = inline
-    return result
-
-
 @loader.tds
 class Backup(loader.Module):
     """Create and restore Feroku backups."""
@@ -83,7 +71,7 @@ class Backup(loader.Module):
             name: url for name, url in loader.get_module_origins(self._db).items()
             if name in sources
         }
-        database = prepare_backup_database(_without_inline_bot_token(dict(self._db)))
+        database = prepare_backup_database(dict(self._db))
         owner = loader.MODULE_ORIGINS_OWNER
         database[owner] = {**database.get(owner, {}), loader.MODULE_ORIGINS_KEY: origins}
         database[owner].pop("module_data_keys", None)

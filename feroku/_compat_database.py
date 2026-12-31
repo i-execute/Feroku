@@ -441,9 +441,10 @@ def prepare_backup_database(value):
     if not isinstance(value, dict):
         return value
     result = migrate_database_items(value)
-    inline = result.get("feroku.inline")
-    if isinstance(inline, dict):
-        inline = dict(inline)
-        inline.pop("bot_token", None)
-        result["feroku.inline"] = inline
+    for owner, section in result.items():
+        if isinstance(owner, str) and owner.casefold() == "feroku.inline" and isinstance(section, dict):
+            result[owner] = {
+                key: item for key, item in section.items()
+                if not isinstance(key, str) or key.casefold() != "bot_token"
+            }
     return result

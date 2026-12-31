@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from feroku import loader, system_ui
+from feroku import loader, main, system_ui
 from feroku.database import Database
 from feroku.Modules.Backup import Backup
 
@@ -65,6 +65,29 @@ class RestorePreview(unittest.IsolatedAsyncioTestCase):
         call = AsyncMock()
         await button["callback"](call, *button.get("args", ()))
         return call
+
+    async def test_restore_keeps_local_bot_token(self):
+        config = self.root / "config.json"
+        config.write_text(json.dumps({"bot_token": "local-token"}))
+        raw = json.dumps({
+            "feroku.inline": {"bot_token": "invalid", "setting": True},
+            "heroku.inline": {"BOT_TOKEN": "123456789:" + "x" * 35},
+            "Other": {"bot_token": "module-setting"},
+        })
+        with (
+            patch.object(main, "CONFIG_PATH", config),
+            patch.object(main, "_CONFIG_CACHE", None),
+            patch.object(main, "_CONFIG_MTIME_NS", None),
+        ):
+            for payload in (raw.encode(), packed({"db.json": raw})):
+                self.module._db.save.reset_mock()
+                self.module.invoke.reset_mock()
+                rows = await self.preview(payload)
+                await self.press(rows, 0)
+                self.module._db.save.assert_called_once()
+                self.assertEqual(self.module._db["feroku.inline"], {"setting": True})
+                self.assertEqual(self.module._db["Other"]["bot_token"], "module-setting")
+                self.assertEqual(main.get_config_key("bot_token"), "local-token")
 
     async def test_cancel_does_not_change_anything(self):
         rows = await self.preview(self.archive)
