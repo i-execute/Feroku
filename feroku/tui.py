@@ -1,3 +1,4 @@
+import asyncio
 import contextlib
 import curses
 import json
@@ -252,6 +253,25 @@ def choose(screen, title, rows, status, note=""):
             return selected
 
 
+async def change_bot(screen):
+    from . import bot_setup, setup_ui
+
+    ui = setup_ui.Setup(screen, curses, switching=True)
+    try:
+        token = await ui.ask(0, hint="Paste the new BotFather token. Esc cancels without changes.")
+    except setup_ui.Cancelled:
+        return False, "Bot change cancelled"
+    ui.draw(0, status="Checking token and configuring bot...")
+    result = await bot_setup.check_token(token)
+    if result != "ok":
+        return False, f"Bot setup failed ({result}). Current token kept."
+    try:
+        bot_setup.save_token(ROOT / "config.json", token)
+    except (OSError, ValueError):
+        return False, "Cannot save bot configuration"
+    return True, "Bot changed. Send /start to the new bot."
+
+
 def dashboard(screen):
     with contextlib.suppress(curses.error):
         curses.curs_set(0)
@@ -283,13 +303,14 @@ def dashboard(screen):
                     ("Stop", "Keep sessions and settings"),
                     ("Refresh", "Check service status"),
                     ("Recent logs", "View recent service output and errors"),
+                    ("Change inline bot", "Validate a new token and restart if active"),
                     ("Exit", "Leave Feroku running"),
                 ],
                 status,
                 note,
             )
             note = ""
-            if choice in (None, 6):
+            if choice in (None, 7):
                 return
             if choice == 0:
                 files = modules()
@@ -327,6 +348,10 @@ def dashboard(screen):
                     note = diagnostic(recent_logs()) or note
             elif choice == 5:
                 show_logs(screen)
+            elif choice == 6:
+                changed, note = asyncio.run(change_bot(screen))
+                if changed and status.startswith("active"):
+                    service("restart")
         except (OSError, subprocess.SubprocessError) as error:
             note = (
                 str(error).splitlines()[0][:75] if str(error) else "Service unavailable"

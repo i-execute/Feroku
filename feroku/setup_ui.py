@@ -43,19 +43,25 @@ def terminal(enabled=True):
 class Setup:
     titles = ("Bot token", "API ID", "API hash", "Telegram ID")
     hints = (
-        "Paste the token from @BotFather. Feroku enables inline mode.",
+        "Paste the token from @BotFather. Feroku sets up inline mode with 100% feedback and registers /start and /switch.",
         "Enter the numeric API ID from my.telegram.org.",
         "Paste the 32-character API hash from my.telegram.org.",
         "Enter the ID your bot sent you.",
     )
 
-    def __init__(self, screen, curses):
+    def __init__(self, screen, curses, switching=False):
+        self.switching = switching
         self.screen = screen
         self.step = None
         self.keys = curses
         self.accent = self.muted = 0
         self.field = curses.A_REVERSE
-        if not os.getenv("NO_COLOR"):
+        if switching and not os.getenv("NO_COLOR"):
+            with contextlib.suppress(curses.error):
+                self.accent = curses.color_pair(1)
+                self.muted = curses.color_pair(3)
+                self.field = curses.color_pair(2)
+        elif not os.getenv("NO_COLOR"):
             with contextlib.suppress(curses.error):
                 curses.start_color()
                 curses.use_default_colors()
@@ -91,10 +97,11 @@ class Setup:
                 screen.addnstr(top + row, left, text, width, style)
 
         bold = self.keys.A_BOLD
-        line(0, "FEROKU  /  SETUP".ljust(width - 5) + f"{step+1} / 4", self.accent | bold)
+        title = "FEROKU  /  CHANGE BOT" if self.switching else "FEROKU  /  SETUP".ljust(width - 5) + f"{step+1} / 4"
+        line(0, title, self.accent | bold)
         length, extra = divmod(width - 3, 4)
         bars = [("━" if i <= step else "·") * (length + (i < extra)) for i in range(4)]
-        line(1, " ".join(bars), self.accent)
+        line(1, "━" * width if self.switching else " ".join(bars), self.accent)
         line(3, self.titles[step], bold)
         for i, part in enumerate(lines):
             line(4 + i, part, self.muted)

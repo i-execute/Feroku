@@ -443,7 +443,7 @@
     });
     return [
       { type: "image", key: "hero", width: 840, center: true, alt: "Feroku · A Telegram userbot for developers" },
-      links(["telegram", "@I_execute", "https://t.me/I_execute"], ["modules", "Module catalog", "https://github.com/i-execute/Modules"], ["install", "Installation script", installer], ["profile", "i-execute", "https://github.com/i-execute"]),
+      links(["telegram", "@ExecuteForge", "https://t.me/ExecuteForge"], ["modules", "Module catalog", "https://github.com/i-execute/Modules"], ["install", "Installation script", installer], ["profile", "i-execute", "https://github.com/i-execute"]),
       section("features", "Features", [
         { type: "p", text: "Build **Python modules** for Telegram. Handle messages, design inline forms and reload your code without restarting Feroku." },
         { type: "ul", items: [
@@ -457,9 +457,9 @@
       ]),
       { type: "code", lang: "bash", text: "curl -fsSL " + installer + " | bash" },
       section("setup", "First launch", [
-        { type: "p", text: "Paste your **bot token**, then enter your **API ID and hash**. Feroku enables inline mode automatically." },
+        { type: "p", text: "Paste your **bot token**, then enter your **API ID and hash**. Feroku enables inline mode with 100% feedback and registers **/start** and **/switch**." },
         { type: "p", text: "Send **/start** to your bot, enter your Telegram ID in the terminal and finish signing in through Telegram." },
-        { type: "p", text: "Run **feroku** to view logs, manage modules or restart and check the service. If it is outside your PATH, use **~/.local/bin/feroku**." }
+        { type: "p", text: "Run **feroku** to change the inline bot, manage modules, view logs or restart the service. If it is outside your PATH, use **~/.local/bin/feroku**." }
       ]),
       links(["bot", "Create a bot", "https://t.me/BotFather"], ["api", "API credentials", "https://my.telegram.org"], ["license", "License", "LICENSE"]),
       { type: "image", key: "wave", width: 840, center: true, alt: "" }

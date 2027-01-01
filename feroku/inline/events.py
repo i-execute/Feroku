@@ -12,6 +12,7 @@ from telethon.tl.types import UpdateBotInlineSend
 
 from .. import utils, security
 from ..assets import feroku_image_document
+from . import bot_commands
 from .types import BotInlineCall, InlineCall, InlineQuery, InlineUnit
 
 if typing.TYPE_CHECKING:
@@ -48,6 +49,18 @@ class Events(InlineUnit):
             ):
                 return
 
+        command = (wrapped_message.text or "").split(maxsplit=1)
+        if command and not getattr(message, "out", False):
+            name, _, target = command[0].partition("@")
+            if not target or target.lower() == (self.bot_username or "").lower():
+                if name == "/start":
+                    await bot_commands.send_start(self.bot, message.chat_id)
+                    return
+                if name == "/switch":
+                    if message.sender_id == self._me and message.chat_id == self._me:
+                        await bot_commands.open_switch(self)
+                    return
+
         for mod in self._allmodules.modules:
             if not hasattr(mod, "bot_watcher"):
                 continue
@@ -65,6 +78,8 @@ class Events(InlineUnit):
     async def _inline_handler(self: "InlineManager", inline_query):
         wrapped_query = InlineQuery(inline_query=inline_query)
         inline_query.inline_manager = self
+        if wrapped_query.query.startswith(bot_commands.PREFIX):
+            return await bot_commands.switch_input(self, wrapped_query)
 
         if (
             not self._db.get(security.__name__, "allow_inline_query", False)
@@ -367,6 +382,8 @@ class Events(InlineUnit):
         if not isinstance(chosen_inline_query, UpdateBotInlineSend):
             return
         query = chosen_inline_query.query
+        if query and query.startswith(bot_commands.PREFIX):
+            return await bot_commands.apply_switch(self, chosen_inline_query)
         if not query:
             return
         for unit_id, unit in self._units.items():

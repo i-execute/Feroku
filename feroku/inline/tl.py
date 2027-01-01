@@ -32,6 +32,7 @@ class TelethonBot:
     def __init__(self, client):
         self.client = client
         self._client = client
+        self._welcome_video = None
 
     async def __call__(self, value):
         if isinstance(value, TLObject):

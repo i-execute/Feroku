@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-<p align="center"><a href="https://t.me/I_execute"><picture><source media="(prefers-color-scheme: dark)" srcset="Storage/link-telegram-dark.svg?v=ead5f0fab099"><img src="Storage/link-telegram-light.svg?v=9cf83e191b3b" alt="@I_execute" width="48%"></picture></a> <a href="https://github.com/i-execute/Modules"><picture><source media="(prefers-color-scheme: dark)" srcset="Storage/link-modules-dark.svg?v=046c109922ce"><img src="Storage/link-modules-light.svg?v=9efe660abf9b" alt="Module catalog" width="48%"></picture></a> <br><a href="https://raw.githubusercontent.com/i-execute/Feroku/develop/Storage/install.sh"><picture><source media="(prefers-color-scheme: dark)" srcset="Storage/link-install-dark.svg?v=e42df7a4ef3c"><img src="Storage/link-install-light.svg?v=0a317e87dc90" alt="Installation script" width="48%"></picture></a> <a href="https://github.com/i-execute"><picture><source media="(prefers-color-scheme: dark)" srcset="Storage/link-profile-dark.svg?v=57a5091be610"><img src="Storage/link-profile-light.svg?v=bd628b757124" alt="i-execute" width="48%"></picture></a></p>
+<p align="center"><a href="https://t.me/ExecuteForge"><picture><source media="(prefers-color-scheme: dark)" srcset="Storage/link-telegram-dark.svg?v=5e85a9937026"><img src="Storage/link-telegram-light.svg?v=e63312882c38" alt="@ExecuteForge" width="48%"></picture></a> <a href="https://github.com/i-execute/Modules"><picture><source media="(prefers-color-scheme: dark)" srcset="Storage/link-modules-dark.svg?v=046c109922ce"><img src="Storage/link-modules-light.svg?v=9efe660abf9b" alt="Module catalog" width="48%"></picture></a> <br><a href="https://raw.githubusercontent.com/i-execute/Feroku/develop/Storage/install.sh"><picture><source media="(prefers-color-scheme: dark)" srcset="Storage/link-install-dark.svg?v=e42df7a4ef3c"><img src="Storage/link-install-light.svg?v=0a317e87dc90" alt="Installation script" width="48%"></picture></a> <a href="https://github.com/i-execute"><picture><source media="(prefers-color-scheme: dark)" srcset="Storage/link-profile-dark.svg?v=57a5091be610"><img src="Storage/link-profile-light.svg?v=bd628b757124" alt="i-execute" width="48%"></picture></a></p>
 
 <p align="center">
   <picture>
@@ -27,8 +27,8 @@ curl -fsSL https://raw.githubusercontent.com/i-execute/Feroku/develop/Storage/in
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="Storage/block-setup-dark.svg?v=be639a9dd52b">
-    <img src="Storage/block-setup-light.svg?v=2589a77b21f9" alt="First launch. Paste your bot token, then enter your API ID and hash. Feroku enables inline mode automatically. Send /start to your bot, enter your Telegram ID in the terminal and finish signing in through Telegram. Run feroku to view logs, manage modules or restart and check the service. If it is outside your PATH, use ~/.local/bin/feroku." width="840">
+    <source media="(prefers-color-scheme: dark)" srcset="Storage/block-setup-dark.svg?v=5b8efab7c746">
+    <img src="Storage/block-setup-light.svg?v=230afb6ad6c3" alt="First launch. Paste your bot token, then enter your API ID and hash. Feroku enables inline mode with 100% feedback and registers /start and /switch. Send /start to your bot, enter your Telegram ID in the terminal and finish signing in through Telegram. Run feroku to change the inline bot, manage modules, view logs or restart the service. If it is outside your PATH, use ~/.local/bin/feroku." width="840">
   </picture>
 </p>
 

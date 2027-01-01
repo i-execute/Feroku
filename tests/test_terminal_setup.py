@@ -83,7 +83,7 @@ class GuidedSetupTests(unittest.IsolatedAsyncioTestCase):
         ui = self.screen("\r" + "b" * 32 + "\r")
         instance = object.__new__(main.Feroku)
         instance.api_token = None
-        values = {"bot_token": "demo", "api_id": 123}
+        values = {"bot_token": "demo", "configured_bot_id": "demo", "api_id": 123}
         instance._check_bot_token = AsyncMock(side_effect=["network", "ok"])
         with (
             patch.object(main, "get_config_key", side_effect=values.get),

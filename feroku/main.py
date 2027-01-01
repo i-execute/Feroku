@@ -41,7 +41,7 @@ from telethon.tl import types
 from telethon.tl.functions.messages import EditMessageRequest, UploadMediaRequest
 from telethon.tl.types import InputMediaWebPage
 
-from . import database, loader, setup_ui, utils
+from . import bot_setup, database, loader, setup_ui, utils
 from .assets import FEROKU_IMAGE_URL
 from ._compat import (
     install_client_compat,
@@ -288,61 +288,11 @@ class Feroku:
             importlib.invalidate_caches()
             self._get_api_token()
 
-    @staticmethod
-    def _token_shape_valid(token: str) -> bool:
-        if not isinstance(token, str) or ":" not in token:
-            return False
-        bot_id, secret = token.split(":", 1)
-        return bot_id.isdigit() and len(secret) >= 20
-
     async def _check_bot_token(self, token: str) -> str:
-        if not self._token_shape_valid(token):
+        if not bot_setup.valid_shape(token):
             return "invalid"
-        timeout = aiohttp.ClientTimeout(total=20)
-        status_code = None
-        try:
-            async with aiohttp.ClientSession(timeout=timeout) as session:
-                async with session.get(
-                    f"https://api.telegram.org/bot{token}/getMe"
-                ) as response:
-                    status_code = response.status
-                    payload = await response.json(content_type=None)
-                bot = payload.get("result") if isinstance(payload, dict) else None
-                if isinstance(bot, dict) and bot.get("is_bot") and not bot.get("supports_inline_queries"):
-                    async with session.post(
-                        f"https://api.telegram.org/bot{token}/setMySettings",
-                        json={"supports_inline_queries": True},
-                    ) as response:
-                        status_code = response.status
-                        settings = await response.json(content_type=None)
-                    if not isinstance(settings, dict) or not settings.get("ok"):
-                        logging.warning("Bot inline activation failed: HTTP %s, API code %s", status_code, settings.get("error_code") if isinstance(settings, dict) else None)
-                        return "inline"
-                    async with session.get(f"https://api.telegram.org/bot{token}/getMe") as response:
-                        status_code = response.status
-                        payload = await response.json(content_type=None)
-        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as error:
-            cause = getattr(error, "os_error", None)
-            errno = getattr(cause, "errno", None)
-            try:
-                reason = os.strerror(errno) if isinstance(errno, int) and errno > 0 else None
-            except ValueError:
-                reason = None
-            logging.error(
-                "Bot token validation failed: type=%s errno=%s reason=%s HTTP=%s",
-                type(error).__name__, errno, reason, status_code,
-            )
-            return "network"
-        if not isinstance(payload, dict) or not payload.get("ok"):
-            error_code = payload.get("error_code") if isinstance(payload, dict) else None
-            logging.warning("Bot token validation rejected: HTTP %s, API code %s", status_code, error_code)
-            return "invalid" if error_code in {401, 404} else "network"
-        bot = payload.get("result")
-        if not isinstance(bot, dict) or not bot.get("is_bot"):
-            return "invalid"
-        if bot.get("supports_inline_queries") is not True:
-            return "inline"
-        return "ok"
+        configured = get_config_key("configured_bot_id")
+        return await bot_setup.check_token(token, configure=configured != token.partition(":")[0])
 
     @staticmethod
     async def _terminal_input(prompt: str = "") -> str | None:
@@ -368,11 +318,20 @@ class Feroku:
                     await asyncio.Event().wait()
                 token = entered.strip()
             if ui:
-                ui.draw(0, status="Checking bot token...")
+                ui.draw(0, status="Checking token and setting up inline mode...")
             status = await self._check_bot_token(token)
             if status == "ok":
-                save_config_key("bot_token", token)
+                if get_config_key("bot_token") != token or get_config_key("configured_bot_id") != token.partition(":")[0]:
+                    bot_setup.save_token(CONFIG_PATH, token)
                 return
+            if status in ("settings", "commands"):
+                reason = "Failed to configure inline feedback." if status == "settings" else "Failed to register commands."
+                if ui:
+                    token = await ui.ask(0, hint=reason + " Enter to retry.", retry=True) or token
+                else:
+                    logging.error("%s Retrying in 60 seconds.", reason)
+                    await asyncio.sleep(60)
+                continue
             if ui and status in ("inline", "network"):
                 reason = "Enable inline mode in @BotFather." if status == "inline" else "Check your network connection."
                 token = await ui.ask(0, hint=reason + " Press Enter to retry or paste a new token.", retry=True) or token
