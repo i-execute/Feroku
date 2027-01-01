@@ -104,3 +104,32 @@ class ExecutorStreamTests(unittest.IsolatedAsyncioTestCase):
             stream.feed_eof()
             await task
         self.assertEqual(len(output), 1)
+
+    async def test_continuous_output_refreshes_before_eof(self):
+        from feroku.Modules.Executor import read_stream
+
+        stream = asyncio.StreamReader()
+        updates = []
+        refreshed = asyncio.Event()
+
+        async def update(text):
+            updates.append(text)
+            refreshed.set()
+
+        async def produce():
+            while not refreshed.is_set():
+                stream.feed_data(b"line\n")
+                await asyncio.sleep(0.002)
+
+        writer = asyncio.create_task(produce())
+        reader = asyncio.create_task(read_stream(update, stream, 0.05))
+        try:
+            await asyncio.wait_for(refreshed.wait(), timeout=1)
+            self.assertFalse(reader.done())
+        finally:
+            refreshed.set()
+            await writer
+            stream.feed_data(b"final")
+            stream.feed_eof()
+            await reader
+        self.assertTrue(updates[-1].endswith("final"))

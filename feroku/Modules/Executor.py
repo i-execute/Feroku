@@ -41,25 +41,26 @@ def normalize_sudo_stderr(stderr: str) -> str:
 async def read_stream(func: Callable, stream, delay: float):
     decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
     output = ""
-    pending = False
+    deadline = None
     while True:
-        try:
-            if pending and delay > 0:
-                chunk = await asyncio.wait_for(stream.read(16384), timeout=delay)
-            else:
-                chunk = await stream.read(16384)
-        except asyncio.TimeoutError:
+        if deadline is not None and time.monotonic() >= deadline:
             await func(output)
-            pending = False
+            deadline = None
+        try:
+            if deadline is None:
+                chunk = await stream.read(16384)
+            else:
+                chunk = await asyncio.wait_for(stream.read(16384), deadline - time.monotonic())
+        except asyncio.TimeoutError:
             continue
         text = decoder.decode(chunk, final=not chunk)
         if text:
             output = (output + text)[-4096:]
-            pending = True
-        if pending and (not chunk or delay <= 0):
-            await func(output)
-            pending = False
+            if deadline is None:
+                deadline = time.monotonic() + delay
         if not chunk:
+            if deadline is not None:
+                await func(output)
             return
 
 
@@ -103,17 +104,15 @@ class MessageEditor:
         self.stderr = stderr
         await self.redraw()
 
-    async def redraw(self):
+    def render_text(self):
         text = self.strings["running"].format(utils.escape_html(self.command))
 
         if self.rc is not None:
             text += self.strings["finished"].format(utils.escape_html(str(self.rc)))
 
-        stdout = utils.escape_html(self.stdout[max(len(self.stdout) - 2048, 0):])
+        stdout = utils.escape_html(self.stdout[-2048:])
         display_stderr = normalize_sudo_stderr(self.stderr)
-        stderr = utils.escape_html(
-            display_stderr[max(len(display_stderr) - 1024, 0):]
-        )
+        stderr = utils.escape_html(display_stderr[-1024:])
 
         if stdout:
             text += self.strings["stdout"] + stdout
@@ -127,26 +126,28 @@ class MessageEditor:
             exec_time = time.time() - self.start_time
             text += self.strings["time_exec"].format(round(exec_time, 2))
 
-        with contextlib.suppress(MessageNotModifiedError):
-            try:
-                self.message = await system_ui.answer(self.module, self.message, text)
-            except Exception as e:
-                logger.error(e)
+        return text
+
+    async def redraw(self):
+        text = self.render_text()
+        try:
+            updated = await system_ui.answer(self.module, self.message, text)
+            if updated is not None:
+                self.message = updated
+        except MessageNotModifiedError:
+            pass
+        except Exception as error:
+            logger.error("Could not update command output: %s", error)
 
     async def cmd_ended(self, rc):
         self.rc = rc
         await self.redraw()
 
 
-class InlineSudoEditor:
+class InlineSudoEditor(MessageEditor):
     def __init__(self, command, strings, owner_id):
-        self.command = command
-        self.strings = strings
+        super().__init__(None, command, strings)
         self.owner_id = owner_id
-        self.stdout = ""
-        self.stderr = ""
-        self.rc = None
-        self.start_time = time.time()
         self.process = None
         self.form = None
         self.waiting_password = False
@@ -221,25 +222,7 @@ class InlineSudoEditor:
         await self.redraw()
 
     def render_text(self):
-        text = self.strings["running"].format(utils.escape_html(self.command))
-        if self.rc is not None:
-            text += self.strings["finished"].format(utils.escape_html(str(self.rc)))
-        stdout = utils.escape_html(self.stdout[max(len(self.stdout) - 2048, 0):])
-        display_stderr = normalize_sudo_stderr(self.stderr)
-        stderr = utils.escape_html(
-            display_stderr[max(len(display_stderr) - 1024, 0):]
-        )
-        if stdout:
-            text += self.strings["stdout"] + stdout
-            if stderr:
-                text += self.strings["stderr"] + stderr
-            text += self.strings["end"]
-        elif stderr:
-            text += self.strings["stderr_only"] + stderr + self.strings["end"]
-        if self.rc is not None:
-            text += self.strings["time_exec"].format(
-                round(time.time() - self.start_time, 2)
-            )
+        text = super().render_text()
         if self.waiting_password and self.rc is None:
             text += self._auth_notice
         return text
@@ -252,10 +235,6 @@ class InlineSudoEditor:
                         self.render_text(),
                         reply_markup=self.get_reply_markup(),
                     )
-
-    async def update_stdout(self, stdout):
-        self.stdout = stdout
-        await self.redraw()
 
     async def update_stderr(self, stderr):
         self.stderr = stderr
@@ -625,6 +604,7 @@ class Executor(loader.Module):
 
     def _build_env(self) -> dict[str, str]:
         env = os.environ.copy()
+        env["FEROKU_EXEC_PID"] = str(os.getpid())
         current = [p for p in env.get("PATH", "").split(":") if p]
         extra = []
         for raw in str(self.config["EXTRA_PATH"]).split(":"):
@@ -650,7 +630,7 @@ class Executor(loader.Module):
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
                 cwd=utils.get_base_dir(),
-                preexec_fn=os.setsid,
+                start_new_session=True,
             )
         except Exception as e:
             await system_ui.answer(self,

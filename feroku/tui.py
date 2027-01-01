@@ -13,6 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 UNIT = "feroku.service"
+REQUIRED_CONFIG = ("bot_token", "api_id", "api_hash", "owner_id")
 
 
 def modules():
@@ -89,10 +90,11 @@ def service(action):
 
 
 def recent_logs():
-    if not detached_pid():
+    command = log_command(200, False)
+    if command[0] == "journalctl":
         try:
             result = subprocess.run(
-                ["journalctl", "--user", "-u", UNIT, "--since", "2 minutes ago", "--no-pager", "-o", "cat", "-n", "200"],
+                [*command, "--since", "2 minutes ago"],
                 capture_output=True, text=True, timeout=5,
             )
             if result.returncode == 0:
@@ -109,10 +111,14 @@ def recent_logs():
 
 def diagnostic(lines):
     for line in reversed(lines):
-        if "Bot token validation failed:" in line or "Bot token validation rejected:" in line:
-            return "Recent Bot API error. Open Recent logs for details"
+        if (
+            "Bot token validation failed:" in line
+            or "Bot token validation rejected:" in line
+            or ("Bot API " in line and " rejected:" in line)
+        ):
+            return "Recent Bot API error. Open Live logs for details"
         if "Too many messages had to be ignored consecutively" in line:
-            return "Recent Telegram message errors. Open Recent logs"
+            return "Recent Telegram message errors. Open Live logs"
     return ""
 
 
@@ -179,7 +185,7 @@ def recover(screen, timeout=180):
                 if state in ("failed", "ready"):
                     return message
             if time.monotonic() >= deadline:
-                return "Startup not confirmed. Open Recent logs"
+                return "Startup not confirmed. Open Live logs"
     finally:
         screen.timeout(-1)
 
@@ -187,27 +193,36 @@ def recover(screen, timeout=180):
 def show_logs(screen):
     lines = recent_logs()
     offset = len(lines)
-    while True:
-        screen.erase()
-        height, width = screen.getmaxyx()
-        visible = max(1, height - 4)
-        offset = min(max(offset, 0), max(0, len(lines) - visible))
-        with contextlib.suppress(curses.error):
-            screen.addnstr(0, 0, "FEROKU / RECENT LOGS", max(0, width - 1), curses.color_pair(1) | curses.A_BOLD)
-            for row, line in enumerate(lines[offset:offset + visible], 1):
-                screen.addnstr(row, 0, line.rstrip().replace("\t", " "), max(0, width - 1))
-            screen.addnstr(height - 1, 0, "Up/Down scroll   r refresh   q back", max(0, width - 1))
-        screen.refresh()
-        key = screen.getch()
-        if key in (27, ord("q")):
-            return
-        if key in (curses.KEY_UP, ord("k")):
-            offset -= 1
-        elif key in (curses.KEY_DOWN, ord("j")):
-            offset += 1
-        elif key == ord("r"):
-            lines = recent_logs()
-            offset = max(0, len(lines) - visible)
+    follow = True
+    try:
+        while True:
+            screen.timeout(1500 if follow else -1)
+            screen.erase()
+            height, width = screen.getmaxyx()
+            visible = max(1, height - 4)
+            offset = min(max(offset, 0), max(0, len(lines) - visible))
+            with contextlib.suppress(curses.error):
+                title = "FEROKU / LIVE LOGS" if follow else "FEROKU / RECENT LOGS"
+                screen.addnstr(0, 0, title, max(0, width - 1), curses.color_pair(1) | curses.A_BOLD)
+                for row, line in enumerate(lines[offset:offset + visible], 1):
+                    screen.addnstr(row, 0, line.rstrip().replace("\t", " "), max(0, width - 1))
+                screen.addnstr(height - 1, 0, "f follow/pause   Up/Down scroll   r refresh   q back", max(0, width - 1))
+            screen.refresh()
+            key = screen.getch()
+            if key in (27, ord("q")):
+                return
+            if key in (curses.KEY_UP, ord("k")):
+                follow = False
+                offset -= 1
+            elif key in (curses.KEY_DOWN, ord("j")):
+                offset += 1
+            elif key == ord("f"):
+                follow = not follow
+            if key == ord("r") or (follow and key in (-1, ord("f"))):
+                lines = recent_logs()
+                offset = max(0, len(lines) - visible)
+    finally:
+        screen.timeout(-1)
 
 
 def choose(screen, title, rows, status, note=""):
@@ -302,7 +317,7 @@ def dashboard(screen):
                     ("Start", "Launch the background service"),
                     ("Stop", "Keep sessions and settings"),
                     ("Refresh", "Check service status"),
-                    ("Recent logs", "View recent service output and errors"),
+                    ("Live logs", "Follow service output and errors"),
                     ("Change inline bot", "Validate a new token and restart if active"),
                     ("Exit", "Leave Feroku running"),
                 ],
@@ -358,9 +373,101 @@ def dashboard(screen):
             )
 
 
-def main():
-    os.chdir(ROOT)
-    os.umask(0o077)
+def service_pid():
+    pid = detached_pid()
+    if pid:
+        return pid
+    caller = os.environ.get("FEROKU_EXEC_PID", "")
+    if caller.isdecimal() and int(caller) > 1:
+        return int(caller)
+    try:
+        result = subprocess.run(
+            ["systemctl", "--user", "show", UNIT, "--property=MainPID", "--value"],
+            capture_output=True, text=True, timeout=5,
+        )
+        if result.returncode == 0 and result.stdout.strip().isdigit():
+            return int(result.stdout.strip()) or None
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return None
+
+
+def log_command(lines, follow):
+    log = ROOT / "feroku.log"
+    if detached_pid() or (log.exists() and service("is-active") in {"unavailable", "inactive"}):
+        return ["tail", "-n", str(lines), *(["-F"] if follow else []), str(log)]
+    return [
+        "journalctl", "--user", "-u", UNIT, "--no-pager", "-o", "cat",
+        "-n", str(lines), *(["-f"] if follow else []),
+    ]
+
+
+def cli(argv):
+    import argparse
+    from datetime import timedelta
+
+    parser = argparse.ArgumentParser(prog="feroku", description="Run feroku without arguments to open the dashboard.")
+    commands = parser.add_subparsers(dest="command")
+    commands.add_parser("status", help="Show service status, PID, memory and uptime")
+    commands.add_parser("uptime", help="Show Feroku process uptime")
+    commands.add_parser("modules", help="List installed external modules")
+    commands.add_parser("version", help="Show version and Git branch")
+    commands.add_parser("doctor", help="Check configuration and recent service errors")
+    logs = commands.add_parser("logs", help="Read logs, live by default in .exec")
+    logs.add_argument("-n", "--lines", type=int, default=30, help="Initial line count (default 30)")
+    logs.add_argument("-f", "--follow", action=argparse.BooleanOptionalAction,
+                      default=bool(os.environ.get("FEROKU_EXEC_PID")), help="Stream updates")
+    args = parser.parse_args(argv)
+    if not args.command:
+        parser.print_help()
+        return 0
+    if args.command == "modules":
+        files = modules()
+        print(f"Installed external modules: {len(files)}")
+        for path in files:
+            print(path.stem)
+        return 0
+    if args.command == "version":
+        from .version import __version__, branch
+        print(f"Feroku {'.'.join(map(str, __version__))} ({branch})")
+        return 0
+    if args.command == "logs":
+        if args.lines < 0:
+            logs.error("line count must be non-negative")
+        command = log_command(args.lines, args.follow)
+        return os.execvp(command[0], command)
+
+    import psutil
+
+    pid = service_pid()
+    try:
+        process = psutil.Process(pid) if pid else None
+        if process:
+            uptime = timedelta(seconds=max(0, int(time.time() - process.create_time())))
+            memory = process.memory_info().rss / 1024**2
+    except (psutil.Error, OverflowError):
+        process = None
+    if args.command == "uptime":
+        if not process:
+            sys.exit("Feroku is not running or its PID is unavailable")
+        print(uptime)
+        return 0
+    print("Service:", "active" if process else service("is-active"))
+    if process:
+        print(f"PID: {pid}\nUptime: {uptime}\nMemory: {memory:.1f} MiB")
+    print(f"External modules: {len(modules())}")
+    if args.command == "doctor":
+        config = read_config()
+        missing = [key for key in REQUIRED_CONFIG if not config.get(key)]
+        issue = diagnostic(recent_logs())
+        print("Setup:", "missing " + ", ".join(missing) if missing else "complete")
+        if issue:
+            print(issue, file=sys.stderr)
+        return int(bool(missing or issue or not process))
+    return 0
+
+
+def read_config():
     config_path = ROOT / "config.json"
     try:
         config = json.loads(config_path.read_text()) if config_path.exists() else {}
@@ -368,12 +475,22 @@ def main():
         sys.exit(f"Cannot read {config_path}. Check the file before restarting Feroku.")
     if not isinstance(config, dict):
         sys.exit(f"Expected a JSON object in {config_path}.")
-    if not all(
-        config.get(key) for key in ("bot_token", "api_id", "api_hash", "owner_id")
-    ):
+    return config
+
+
+def main(argv=()):
+    os.chdir(ROOT)
+    os.umask(0o077)
+    if argv or os.environ.get("FEROKU_EXEC_PID"):
+        try:
+            return cli(argv)
+        except (OSError, subprocess.SubprocessError) as error:
+            sys.exit(f"feroku: {error}")
+    config = read_config()
+    if not all(config.get(key) for key in REQUIRED_CONFIG):
         os.execv(sys.executable, [sys.executable, "-m", "feroku"])
     curses.wrapper(dashboard)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main(sys.argv[1:]))

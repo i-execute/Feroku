@@ -74,7 +74,7 @@ step "Install dependencies"
 step "Opening feroku"
 launcher="$(mktemp "$bin/.feroku.XXXXXXXX")"
 trap 'unlink "$launcher"' EXIT
-printf '#!/usr/bin/env bash\ncd %q || exit 1\nexec .venv/bin/python -m feroku.tui\n' "$PWD" > "$launcher"
+printf '#!/usr/bin/env bash\ncd %q || exit 1\nexec .venv/bin/python -m feroku.tui "$@"\n' "$PWD" > "$launcher"
 chmod 700 "$launcher"
 mv -T "$launcher" "$bin/feroku"
 trap - EXIT
