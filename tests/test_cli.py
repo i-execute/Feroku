@@ -2,7 +2,7 @@ import io
 import os
 import tempfile
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -21,6 +21,26 @@ class CommandLineTests(unittest.TestCase):
         context.start()
         self.addCleanup(context.stop)
 
+    def test_module_listing_excludes_disabled_and_linked_sources(self):
+        directory = self.root / "Modules"
+        directory.mkdir()
+        (directory / "Weather.py").touch()
+        (directory / "__init__.py").touch()
+        (directory / "Linked.py").symlink_to(directory / "Weather.py")
+        (directory / ".disabled").mkdir()
+        (directory / ".disabled" / "Other.py").touch()
+        with redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(tui.cli(["modules"]), 0)
+        self.assertEqual(output.getvalue().splitlines(), ["Installed external modules: 1", "Weather"])
+
+    def test_status_and_uptime_use_executor_parent(self):
+        with patch.dict(os.environ, FEROKU_EXEC_PID=str(os.getpid())), redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(tui.cli(["status"]), 0)
+            self.assertEqual(tui.cli(["uptime"]), 0)
+        self.assertIn(f"PID: {os.getpid()}", output.getvalue())
+        self.assertIn("Uptime:", output.getvalue())
+        self.assertNotIn("\x1b", output.getvalue())
+
     def test_live_logs_in_terminal_and_executor(self):
         with patch.object(tui.os, "execvp") as execute:
             tui.cli(["logs"])
@@ -34,11 +54,24 @@ class CommandLineTests(unittest.TestCase):
                 self.assertIn("-F", args)
                 self.assertEqual(args[-1], str(self.root / "feroku.log"))
 
-    def test_other_commands_and_log_options_are_rejected(self):
-        for args in (["status"], ["logs", "-f"], ["logs", "-n", "5"], ["logs", "--no-follow"]):
+    def test_log_options_are_rejected(self):
+        for args in (["logs", "-f"], ["logs", "-n", "5"], ["logs", "--no-follow"]):
             with self.subTest(args=args), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as failure:
                 tui.cli(args)
             self.assertEqual(failure.exception.code, 2)
+
+    def test_doctor_does_not_print_configuration_values(self):
+        (self.root / "config.json").write_text('{"bot_token":"private-value"}')
+        with (
+            patch.object(tui, "service_pid", return_value=os.getpid()),
+            patch.object(tui, "recent_logs", return_value=["Bot API getMe rejected: HTTP 401"]),
+            redirect_stdout(io.StringIO()) as output,
+            redirect_stderr(io.StringIO()) as errors,
+        ):
+            self.assertEqual(tui.cli(["doctor"]), 1)
+        self.assertIn("api_hash", output.getvalue())
+        self.assertIn("Bot API", errors.getvalue())
+        self.assertNotIn("private-value", output.getvalue() + errors.getvalue())
 
     def test_log_view_follows_updates_and_resets_timeout_on_exit(self):
         screen = MagicMock()

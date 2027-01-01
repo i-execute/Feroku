@@ -373,6 +373,25 @@ def dashboard(screen):
             )
 
 
+def service_pid():
+    pid = detached_pid()
+    if pid:
+        return pid
+    caller = os.environ.get("FEROKU_EXEC_PID", "")
+    if caller.isdecimal() and int(caller) > 1:
+        return int(caller)
+    try:
+        result = subprocess.run(
+            ["systemctl", "--user", "show", UNIT, "--property=MainPID", "--value"],
+            capture_output=True, text=True, timeout=5,
+        )
+        if result.returncode == 0 and result.stdout.strip().isdigit():
+            return int(result.stdout.strip()) or None
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return None
+
+
 def log_command(lines, follow):
     log = ROOT / "feroku.log"
     if detached_pid() or (log.exists() and service("is-active") in {"unavailable", "inactive"}):
@@ -388,10 +407,59 @@ def cli(argv):
     from datetime import timedelta
 
     parser = argparse.ArgumentParser(prog="feroku", description="Run feroku without arguments to open the dashboard.")
-    parser.add_argument("command", choices=["logs"], help="Follow live Feroku logs")
-    parser.parse_args(argv)
-    command = log_command(30, True)
-    return os.execvp(command[0], command)
+    commands = parser.add_subparsers(dest="command")
+    commands.add_parser("status", help="Show service status, PID, memory and uptime")
+    commands.add_parser("uptime", help="Show Feroku process uptime")
+    commands.add_parser("modules", help="List installed external modules")
+    commands.add_parser("version", help="Show version and Git branch")
+    commands.add_parser("doctor", help="Check configuration and recent service errors")
+    commands.add_parser("logs", help="Follow live Feroku logs")
+    args = parser.parse_args(argv)
+    if not args.command:
+        parser.print_help()
+        return 0
+    if args.command == "modules":
+        files = modules()
+        print(f"Installed external modules: {len(files)}")
+        for path in files:
+            print(path.stem)
+        return 0
+    if args.command == "version":
+        from .version import __version__, branch
+        print(f"Feroku {'.'.join(map(str, __version__))} ({branch})")
+        return 0
+    if args.command == "logs":
+        command = log_command(30, True)
+        return os.execvp(command[0], command)
+
+    import psutil
+
+    pid = service_pid()
+    try:
+        process = psutil.Process(pid) if pid else None
+        if process:
+            uptime = timedelta(seconds=max(0, int(time.time() - process.create_time())))
+            memory = process.memory_info().rss / 1024**2
+    except (psutil.Error, OverflowError):
+        process = None
+    if args.command == "uptime":
+        if not process:
+            sys.exit("Feroku is not running or its PID is unavailable")
+        print(uptime)
+        return 0
+    print("Service:", "active" if process else service("is-active"))
+    if process:
+        print(f"PID: {pid}\nUptime: {uptime}\nMemory: {memory:.1f} MiB")
+    print(f"External modules: {len(modules())}")
+    if args.command == "doctor":
+        config = read_config()
+        missing = [key for key in REQUIRED_CONFIG if not config.get(key)]
+        issue = diagnostic(recent_logs())
+        print("Setup:", "missing " + ", ".join(missing) if missing else "complete")
+        if issue:
+            print(issue, file=sys.stderr)
+        return int(bool(missing or issue or not process))
+    return 0
 
 
 def read_config():
