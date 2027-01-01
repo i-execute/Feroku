@@ -1,11 +1,11 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="Storage/feroku-hero-dark.svg?v=3bc0f56d5376">
-    <img src="Storage/feroku-hero-light.svg?v=6b581f103ee3" alt="Feroku · A Telegram userbot for developers" width="840">
+    <source media="(prefers-color-scheme: dark)" srcset="Storage/feroku-hero-dark.svg?v=d7ff1710d9d8">
+    <img src="Storage/feroku-hero-light.svg?v=c009861082a8" alt="Feroku · A Telegram userbot for developers" width="840">
   </picture>
 </p>
 
-<p align="center"><a href="https://t.me/I_execute"><picture><source media="(prefers-color-scheme: dark)" srcset="Storage/link-telegram-dark.svg?v=1db7fe9a81df"><img src="Storage/link-telegram-light.svg?v=1ccac2729b83" alt="@I_execute" width="48%"></picture></a> <a href="https://github.com/i-execute/Modules"><picture><source media="(prefers-color-scheme: dark)" srcset="Storage/link-modules-dark.svg?v=397605b8ffa2"><img src="Storage/link-modules-light.svg?v=b1458b102bb1" alt="Module catalog" width="48%"></picture></a> <br><a href="https://raw.githubusercontent.com/i-execute/Feroku/develop/Storage/install.sh"><picture><source media="(prefers-color-scheme: dark)" srcset="Storage/link-install-dark.svg?v=aad3b659a532"><img src="Storage/link-install-light.svg?v=258540fdc5ca" alt="Installation script" width="48%"></picture></a> <a href="https://github.com/i-execute"><picture><source media="(prefers-color-scheme: dark)" srcset="Storage/link-profile-dark.svg?v=fa72da8a653d"><img src="Storage/link-profile-light.svg?v=1a4b0252b6cb" alt="i-execute" width="48%"></picture></a></p>
+<p align="center"><a href="https://t.me/I_execute"><picture><source media="(prefers-color-scheme: dark)" srcset="Storage/link-telegram-dark.svg?v=ead5f0fab099"><img src="Storage/link-telegram-light.svg?v=9cf83e191b3b" alt="@I_execute" width="48%"></picture></a> <a href="https://github.com/i-execute/Modules"><picture><source media="(prefers-color-scheme: dark)" srcset="Storage/link-modules-dark.svg?v=046c109922ce"><img src="Storage/link-modules-light.svg?v=9efe660abf9b" alt="Module catalog" width="48%"></picture></a> <br><a href="https://raw.githubusercontent.com/i-execute/Feroku/develop/Storage/install.sh"><picture><source media="(prefers-color-scheme: dark)" srcset="Storage/link-install-dark.svg?v=e42df7a4ef3c"><img src="Storage/link-install-light.svg?v=0a317e87dc90" alt="Installation script" width="48%"></picture></a> <a href="https://github.com/i-execute"><picture><source media="(prefers-color-scheme: dark)" srcset="Storage/link-profile-dark.svg?v=57a5091be610"><img src="Storage/link-profile-light.svg?v=bd628b757124" alt="i-execute" width="48%"></picture></a></p>
 
 <p align="center">
   <picture>
@@ -32,7 +32,7 @@ curl -fsSL https://raw.githubusercontent.com/i-execute/Feroku/develop/Storage/in
   </picture>
 </p>
 
-<p align="center"><a href="https://t.me/BotFather"><picture><source media="(prefers-color-scheme: dark)" srcset="Storage/link-bot-dark.svg?v=89e49a443702"><img src="Storage/link-bot-light.svg?v=ca185d2105cc" alt="Create a bot" width="31%"></picture></a> <a href="https://my.telegram.org"><picture><source media="(prefers-color-scheme: dark)" srcset="Storage/link-api-dark.svg?v=af6cef347f57"><img src="Storage/link-api-light.svg?v=dae892ddc79d" alt="API credentials" width="31%"></picture></a> <a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="Storage/link-license-dark.svg?v=c6a8813b54ec"><img src="Storage/link-license-light.svg?v=a0af6c7666d4" alt="License" width="31%"></picture></a></p>
+<p align="center"><a href="https://t.me/BotFather"><picture><source media="(prefers-color-scheme: dark)" srcset="Storage/link-bot-dark.svg?v=04c1f0a13ff6"><img src="Storage/link-bot-light.svg?v=2a34f5b9d08f" alt="Create a bot" width="31%"></picture></a> <a href="https://my.telegram.org"><picture><source media="(prefers-color-scheme: dark)" srcset="Storage/link-api-dark.svg?v=77927d6150c8"><img src="Storage/link-api-light.svg?v=811b03122d03" alt="API credentials" width="31%"></picture></a> <a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="Storage/link-license-dark.svg?v=8974b297b691"><img src="Storage/link-license-light.svg?v=86dac7303f21" alt="License" width="31%"></picture></a></p>
 
 <p align="center">
   <picture>

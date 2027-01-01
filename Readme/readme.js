@@ -93,7 +93,7 @@
 
   function chip(x, y, label, o) {
     o = o || {};
-    var h = o.h || 32, size = o.size || 14, weight = o.weight || 600;
+    var h = o.h || 32, size = o.size || 16, weight = o.weight || 600;
     var pad = 14;
     var w = Math.ceil(est(label, size, weight) + pad * 2);
     var s = '<rect x="' + n(x) + '" y="' + n(y) + '" width="' + w + '" height="' + h +
@@ -422,7 +422,7 @@
         <path transform="translate(16.8 14.8) scale(1.1)" d="${symbols[id]}"/>
         <path d="M231 34l12-12m-11 0h11v11" opacity=".75"/>
       </g>
-      <text x="59" y="34" fill="${fg}" font-family="Arial,sans-serif" font-size="19" font-weight="600">${esc(label)}</text>
+      <text x="59" y="34" fill="${fg}" font-family="Arial,sans-serif" font-size="18" font-weight="600">${esc(label)}</text>
     </svg>`;
   }
 

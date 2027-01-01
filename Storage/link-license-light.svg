@@ -5,5 +5,5 @@
         <path transform="translate(16.8 14.8) scale(1.1)" d="M5 2h10l4 4v16H5z M14 2v5h5 M9 11h6m-6 4h6"/>
         <path d="M231 34l12-12m-11 0h11v11" opacity=".75"/>
       </g>
-      <text x="59" y="34" fill="#24295b" font-family="Arial,sans-serif" font-size="19" font-weight="600">License</text>
+      <text x="59" y="34" fill="#24295b" font-family="Arial,sans-serif" font-size="18" font-weight="600">License</text>
     </svg>
