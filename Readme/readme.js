@@ -1,7 +1,7 @@
 
 (function (root, factory) {
   if (typeof module === "object" && module.exports)
-    module.exports = factory(require("./todo-svg.js"));
+    module.exports = factory(require("./palettes.json"));
   else root.FerokuReadme = factory(root.TodoSvg);
 })(typeof self !== "undefined" ? self : this, function (T) {
   "use strict";
@@ -241,7 +241,7 @@
   function blockSvg(node, theme, opts) {
     opts = opts || {};
     theme = theme === "dark" ? "dark" : "light";
-    const pal = {...T.PALETTES[theme], ...(theme === "dark"
+    const pal = {...T[theme], ...(theme === "dark"
       ? {surfaceContainer:"#162443",outlineVariant:"#46508a",onSurface:"#f0efff",onSurfaceVariant:"#d9defd"}
       : {surfaceContainer:"#ceddf6",outlineVariant:"#bac4f1",onSurface:"#20254b",onSurfaceVariant:"#363e69"})};
     var uid = opts.uid || "b" + Math.random().toString(36).slice(2, 8);
@@ -328,7 +328,7 @@
   function heroSvg(theme, opts) {
     opts = opts || {};
     theme = theme === "dark" ? "dark" : "light";
-    const t = {...T.PALETTES[theme], ...(theme === "dark"
+    const t = {...T[theme], ...(theme === "dark"
       ? {surfaceContainer:"#1c3061",primary:"#82b4d1",secondary:"#d19db7",tertiary:"#a38ed1",primaryContainer:"#5862ac",secondaryContainer:"#202c5c",onPrimaryContainer:"#ffffff",onSecondaryContainer:"#e3e7ff",onSurfaceVariant:"#eef0ff"}
       : {surfaceContainer:"#abc5ef",primary:"#29518b",secondary:"#863963",tertiary:"#5d449a",primaryContainer:"#b3befb",secondaryContainer:"#eef0ff",onPrimaryContainer:"#212758",onSecondaryContainer:"#30366b",onSurfaceVariant:"#30345c",outlineVariant:"#aeb9ee"})};
     var uid = opts.uid || "h" + Math.random().toString(36).slice(2, 8);
@@ -370,7 +370,7 @@
   function waveSvg(theme, opts) {
     opts = opts || {};
     theme = theme === "dark" ? "dark" : "light";
-    var t = T.PALETTES[theme];
+    var t = T[theme];
     var uid = opts.uid || "w" + Math.random().toString(36).slice(2, 8);
     var pts = [];
     for (var i = 0; i <= W + 96; i += 4)
@@ -382,12 +382,6 @@
       '" fill="none" stroke="' + t.primary + '" stroke-width="5" stroke-linecap="round"/></g></svg>';
   }
 
-  function progressLine(cfg) {
-    var c = T.counts(cfg.tasks);
-    var pct = c.total ? Math.round((c.done / c.total) * 100) : 0;
-    return "**" + c.done + " / " + c.total + " done (" + pct + "%)** · " +
-      c.doing + " in progress · " + c.todo + " planned";
-  }
 
   const symbols = {
     profile: "M16 7.5a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-1a8 5 0 0 1 16 0v1",
@@ -428,7 +422,7 @@
 
   function buttons(items, prefix) {
     return '<p align="center">' + items.map(([id, label, url], index) => {
-      const file = prefix + "Storage/link-" + id;
+      const file = prefix + "Storage/Readme/link-" + id;
       const href = url === "LICENSE" ? prefix + url : url;
       return `${items.length===4 && index===2 ? "<br>" : ""}<a href="${href}"><picture><source media="(prefers-color-scheme: dark)" srcset="${file}-dark.svg"><img src="${file}-light.svg" alt="${esc(label)}" width="${items.length===4 ? 48 : 31}%"></picture></a>`;
     }).join(" ") + "</p>";
@@ -605,6 +599,5 @@
     heroSvg: heroSvg,
     waveSvg: waveSvg,
     blockSvg: blockSvg,
-    progressLine: progressLine
   };
 });

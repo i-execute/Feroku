@@ -343,7 +343,32 @@ class Utils(InlineUnit):
         ):
             return [reply_markup]
 
-        return reply_markup
+        if not isinstance(reply_markup, list) or len(reply_markup) < 2:
+            return reply_markup
+
+        rows = []
+        pending = []
+        width = 0
+        for index, row in enumerate(reply_markup):
+            button = row[0] if isinstance(row, (list, tuple)) and len(row) == 1 else None
+            label = str(button.get("text", "")) if isinstance(button, dict) else ""
+            compact = 0 < len(label) <= 16 and not button.get("text_button")
+            if pending and (not compact or width + len(label) > 24):
+                rows.append(pending)
+                pending = []
+                width = 0
+            if not compact:
+                rows.append(row)
+                continue
+            pending.append(button)
+            width += len(label)
+            if len(pending) == 3 or (len(pending) == 2 and index == len(reply_markup) - 3):
+                rows.append(pending)
+                pending = []
+                width = 0
+        if pending:
+            rows.append(pending)
+        return rows
 
     def sanitise_text(self: "InlineManager", text: str) -> str:
         return re.sub(r"</?emoji.*?>", "", text)

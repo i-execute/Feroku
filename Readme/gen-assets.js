@@ -21,32 +21,28 @@ globalThis.__TODO_ASSETS__ = JSON.parse(
 );
 globalThis.__TODO_ASSETS__.version = require("./version").version;
 globalThis.__TODO_ASSETS__.forge = fs.readFileSync(LOGO_SRC, "utf8");
-const T = require(path.join(GEN_DIR, "todo-svg.js"));
 const R = require(path.join(GEN_DIR, "readme.js"));
 
-const cfg = T.defaultConfig();
-const out = path.join(OUT_DIR, "Storage");
+const out = path.join(OUT_DIR, "Storage", "Readme");
 fs.mkdirSync(out, { recursive: true });
 
 const written = [];
 for (const th of ["light", "dark"]) {
   const files = {
     [`feroku-hero-${th}.svg`]: R.heroSvg(th, { uid: `rh-${th}` }),
-    [`todo-${th}.svg`]: T.render(cfg, { theme: th, variant: "pro", uid: `rt-${th}` }),
     [`wave-${th}.svg`]: R.waveSvg(th, { uid: `rw-${th}` }),
   };
   for (const [name, svg] of Object.entries(files)) {
     fs.writeFileSync(path.join(out, name), svg);
-    written.push(`Storage/${name} (${svg.length} b)`);
+    written.push(`Storage/Readme/${name} (${svg.length} b)`);
   }
 }
 
-const secs = R.sections(cfg);
+const secs = R.sections();
 const imgs = {
   logo: "Readme/execute-forge.svg",
-  hero: ["Storage/feroku-hero-light.svg", "Storage/feroku-hero-dark.svg"],
-  todo: ["Storage/todo-light.svg", "Storage/todo-dark.svg"],
-  wave: ["Storage/wave-light.svg", "Storage/wave-dark.svg"],
+  hero: ["Storage/Readme/feroku-hero-light.svg", "Storage/Readme/feroku-hero-dark.svg"],
+  wave: ["Storage/Readme/wave-light.svg", "Storage/Readme/wave-dark.svg"],
 };
 for (const s of secs) {
   if (s.type === "links") {
@@ -54,7 +50,7 @@ for (const s of secs) {
       for (const theme of ["light", "dark"]) {
         const name = `link-${item[0]}-${theme}.svg`;
         fs.writeFileSync(path.join(out, name), R.buttonSvg(item, theme));
-        written.push("Storage/" + name);
+        written.push("Storage/Readme/" + name);
       }
     }
   }
@@ -63,12 +59,12 @@ for (const s of secs) {
     const svg = R.blockSvg(s, th, { uid: `rb-${s.key}-${th}` });
     const name = `block-${s.key}-${th}.svg`;
     fs.writeFileSync(path.join(out, name), svg);
-    written.push(`Storage/${name} (${svg.length} b)`);
+    written.push(`Storage/Readme/${name} (${svg.length} b)`);
   }
-  imgs[s.key] = [`Storage/block-${s.key}-light.svg`, `Storage/block-${s.key}-dark.svg`];
+  imgs[s.key] = [`Storage/Readme/block-${s.key}-light.svg`, `Storage/Readme/block-${s.key}-dark.svg`];
 }
 
-const md = R.toMd(secs, imgs).replace(/Storage\/[\w-]+\.svg/g, file => {
+const md = R.toMd(secs, imgs).replace(/Storage\/Readme\/[\w-]+\.svg/g, file => {
   const data = fs.readFileSync(path.join(OUT_DIR, file));
   return file + "?v=" + createHash("sha256").update(data).digest("hex").slice(0, 12);
 });
@@ -80,8 +76,6 @@ const inline = {
   logoLight: '<img src="' + logoData + '" alt="Feroku logo">',
   heroLight: R.heroSvg("light", { uid: "phl" }),
   heroDark: R.heroSvg("dark", { uid: "phd" }),
-  todoLight: T.render(cfg, { theme: "light", variant: "pro", uid: "ptl" }),
-  todoDark: T.render(cfg, { theme: "dark", variant: "pro", uid: "ptd" }),
   waveLight: R.waveSvg("light", { uid: "pwl" }),
   waveDark: R.waveSvg("dark", { uid: "pwd" }),
 };
@@ -216,9 +210,7 @@ ${bodyHtml}
 `;
 if (!IN_REPO) fs.writeFileSync(RENDER_PATH, render);
 
-const c = T.counts(cfg.tasks);
 console.log("OK " + path.relative(ROOT, path.join(OUT_DIR, "README.md")));
-console.log(`  progress: ${c.done}/${c.total} done, ${c.doing} doing, ${c.todo} todo`);
 written.forEach((w) => console.log("  +", w));
 if (!IN_REPO) {
   console.log(`  + preview.html (${page.length} b, standalone)`);

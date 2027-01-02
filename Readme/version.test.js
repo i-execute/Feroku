@@ -20,7 +20,7 @@ test("invalid responses never replace the release", () => {
 test("release in both generated headers matches configuration and optional API tag", () => {
   assert.equal(version, "v" + resolveRelease(config, process.env.RELEASE_TAG));
   for (const theme of ["light", "dark"]) {
-    const svg = require("node:fs").readFileSync(__dirname + "/../Storage/feroku-hero-" + theme + ".svg", "utf8");
+    const svg = require("node:fs").readFileSync(__dirname + "/../Storage/Readme/feroku-hero-" + theme + ".svg", "utf8");
     assert.ok(svg.includes(">" + version + "</text>"));
   }
 });

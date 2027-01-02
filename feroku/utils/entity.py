@@ -421,6 +421,15 @@ async def asset_forum_topic(
             new_topic = await create_topic()
             _cache_topic(title, new_topic.id)
         else:
+            if new_topic.title != title and new_topic.id != 1:
+                try:
+                    await fw_protect()
+                    await client(
+                        EditForumTopicRequest(peer=entity, topic_id=new_topic.id, title=title)
+                    )
+                    new_topic.title = title
+                except Exception:
+                    logger.exception("Failed to restore forum topic title %s", title)
             _cache_topic(title, new_topic.id)
 
     else:
