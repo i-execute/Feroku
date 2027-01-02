@@ -33,7 +33,8 @@ class BackupRestoreTests(unittest.IsolatedAsyncioTestCase):
         self.module._db.save = MagicMock(return_value=True)
         self.module._db["Installer"] = {"unloaded_modules": ["Saved"]}
         self.module._db["Local"] = {"old": True}
-        self.module.invoke = AsyncMock()
+        self.module.lookup = MagicMock()
+        self.restart = self.module.lookup.return_value.restart_from_restore
         self.payload = json.dumps(
             {
                 "Saved": {"version": 1},
@@ -62,7 +63,7 @@ class BackupRestoreTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(system_ui, "form", new_callable=AsyncMock) as form:
             await self.module.restore(message)
         self.module._db.save.assert_not_called()
-        self.module.invoke.assert_not_awaited()
+        self.restart.assert_not_called()
         self.assertTrue(form.await_args.kwargs["force_me"])
         return form.await_args.kwargs["reply_markup"]
 
@@ -89,7 +90,7 @@ class BackupRestoreTests(unittest.IsolatedAsyncioTestCase):
         ):
             for payload in (raw.encode(), packed({"db.json": raw})):
                 self.module._db.save.reset_mock()
-                self.module.invoke.reset_mock()
+                self.restart.reset_mock()
                 rows = await self.preview(payload)
                 await self.press(rows, 0)
                 self.module._db.save.assert_called_once()
@@ -110,12 +111,12 @@ class BackupRestoreTests(unittest.IsolatedAsyncioTestCase):
         local.write_text("class Local(loader.Module): pass")
         rows = await self.preview(self.archive)
         self.assertEqual(len(rows), 3)
-        await self.press(rows, 0)
+        call = await self.press(rows, 0)
         self.assertEqual(list(self.root.iterdir()), [local])
         self.assertEqual(loader.get_unloaded_modules(self.module._db), {"Saved"})
         self.assertEqual(loader.get_module_origins(self.module._db), {})
         self.assertEqual(self.module._db["Saved"]["version"], 1)
-        self.module.invoke.assert_awaited_once_with("restart", peer=7)
+        self.restart.assert_called_once_with(call, False)
 
     async def test_install_only_local_sources_once(self):
         rows = await self.preview(self.archive)
@@ -125,7 +126,7 @@ class BackupRestoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(loader.get_unloaded_modules(self.module._db))
         self.assertFalse(loader.get_module_origins(self.module._db))
         self.module._db.save.assert_called_once()
-        self.module.invoke.assert_awaited_once()
+        self.restart.assert_called_once()
 
     async def test_save_failure_reverts_files_and_database(self):
         path = self.root / "Saved.py"
@@ -136,7 +137,7 @@ class BackupRestoreTests(unittest.IsolatedAsyncioTestCase):
             await self.press(rows, 1)
         self.assertEqual(path.read_bytes(), b"old")
         self.assertEqual(self.module._db["Local"], {"old": True})
-        self.module.invoke.assert_not_awaited()
+        self.restart.assert_not_called()
 
     async def test_invalid_database_is_rejected_before_restore(self):
         for data in (b"{}", b"[]", b'{"value":true}', b"broken"):
@@ -171,12 +172,12 @@ class BackupRestoreTests(unittest.IsolatedAsyncioTestCase):
             }
         ).encode()
         for data in (payload, packed({"db.json": payload})):
-            self.module.invoke.reset_mock()
+            self.restart.reset_mock()
             self.module._db.save.reset_mock()
             rows = await self.preview(data)
             self.assertEqual(len(rows), 2)
-            await self.press(rows, 0)
-            self.module.invoke.assert_awaited_once_with("restart", peer=7)
+            call = await self.press(rows, 0)
+            self.restart.assert_called_once_with(call, False)
             self.assertEqual(
                 self.module._db["Help"]["__config__"],
                 {
@@ -237,3 +238,27 @@ class BackupCreationTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("Creating backup", send.await_args_list[0].args[2])
             self.assertIs(send.await_args.args[1], status)
             self.assertIn("https://t.me/c/888/123/456", send.await_args.args[2])
+
+
+class RestoreStatusTests(unittest.IsolatedAsyncioTestCase):
+    async def test_restart_edits_original_restore_form_through_completion(self):
+        from telethon import types
+        from feroku.Modules.Restart import Restart
+
+        module = Restart()
+        state = {}
+        module.set = state.__setitem__
+        module.get = state.get
+        module._queue_restart = MagicMock()
+        module._edit_restart_message = AsyncMock()
+        inline_id = types.InputBotInlineMessageID(2, 3, 4)
+        call = SimpleNamespace(inline_message_id=inline_id, form={"chat": 7, "message_id": 12})
+        module.restart_from_restore(call, False)
+        module._queue_restart.assert_called_once()
+        self.assertEqual(module._decode_inline_id(state["restart_message"]["inline"]), inline_id)
+        await module.client_ready()
+        await module.full_restart_complete()
+        self.assertEqual(module._edit_restart_message.await_count, 2)
+        for edit in module._edit_restart_message.await_args_list:
+            self.assertIn("Database restored", edit.args[0])
+        self.assertIsNone(state["restart_message"])

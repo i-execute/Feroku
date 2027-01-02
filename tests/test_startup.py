@@ -8,7 +8,7 @@ from feroku.database import Database
 
 
 class StartupTests(unittest.IsolatedAsyncioTestCase):
-    async def test_startup_badge_without_git_metadata_or_photo(self):
+    async def test_startup_badge_without_git_metadata_or_video(self):
         from tempfile import TemporaryDirectory
         from feroku import main
 
@@ -21,7 +21,7 @@ class StartupTests(unittest.IsolatedAsyncioTestCase):
         handler.mod.config = {"RICH_LOGS": True}
         handler.get_logs_topic_id = AsyncMock(return_value=42)
         handler.mod.inline.bot.send_rich_message = AsyncMock()
-        with TemporaryDirectory() as root, patch.object(main, "BASE_PATH", root), patch.object(main, "_startup_photo", side_effect=OSError("offline")), patch.object(
+        with TemporaryDirectory() as root, patch.object(main, "BASE_PATH", root), patch("feroku.inline.bot_commands.welcome_video", side_effect=OSError("offline")), patch.object(
             main.logging, "getLogger", return_value=SimpleNamespace(handlers=[handler])
         ):
             await main.Feroku._badge(SimpleNamespace(omit_log=True), client)
@@ -35,11 +35,11 @@ class StartupTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("commit/", html)
         self.assertNotIn("Update status", html)
 
-    async def test_badge_uploads_photo_and_keeps_line_breaks(self):
+    async def test_badge_uploads_video_and_keeps_line_breaks(self):
         from tempfile import TemporaryDirectory
         from feroku import main
         from telethon.tl.functions.messages import UploadMediaRequest
-        from telethon.tl.types import PageBlockPhoto
+        from telethon.tl.types import PageBlockVideo
 
         client = MagicMock()
         client.feroku_me.premium = False
@@ -60,32 +60,15 @@ class StartupTests(unittest.IsolatedAsyncioTestCase):
             await main.Feroku._badge(SimpleNamespace(omit_log=True), client)
         self.assertIsInstance(bot.call_args.args[0], UploadMediaRequest)
         image = bot.upload_file.await_args.args[0]
-        self.assertEqual(image.getvalue(), Path(main.utils.get_asset_path("Feroku.PNG")).read_bytes())
+        self.assertEqual(Path(image).name, "ExecuteForge.mp4")
+        self.assertTrue(Path(image).is_file())
         rich = handler.mod.inline.bot.send_rich_message.await_args.kwargs["rich_message"]
-        self.assertIsInstance(rich.blocks[0], PageBlockPhoto)
+        self.assertIsInstance(rich.blocks[0], PageBlockVideo)
         self.assertEqual(rich.blocks[1].text.text, "started\ncommit\nprefix")
-        self.assertEqual(rich.photos[0].file_reference, b"ref")
-
-    async def test_startup_photo_download_reads_all_chunks(self):
-        from feroku import main
-
-        data = Path(main.utils.get_asset_path("Feroku.PNG")).read_bytes()
-        response = MagicMock()
-        response.__aenter__ = AsyncMock(return_value=response)
-        response.__aexit__ = AsyncMock(return_value=False)
-        response.content.iter_chunked.return_value.__aiter__.return_value = [data[:13780], data[13780:]]
-        session = MagicMock()
-        session.__aenter__ = AsyncMock(return_value=session)
-        session.__aexit__ = AsyncMock(return_value=False)
-        session.get.return_value = response
-        with patch.object(main.utils, "get_asset_path", return_value="/missing/Feroku.PNG"), patch.object(
-            main.aiohttp, "ClientSession", return_value=session
-        ):
-            image = await main._startup_photo()
-        self.assertEqual(image.read(), data)
+        self.assertEqual(rich.documents[0].file_reference, b"ref")
 
     async def _badge_media(self, request, photo):
-        return SimpleNamespace(photo=photo)
+        return SimpleNamespace(document=photo)
 
     def test_handler_refresh_waits_for_client_ready(self):
         registry = loader.Modules.__new__(loader.Modules)

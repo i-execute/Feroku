@@ -73,6 +73,14 @@ class CommandLineTests(unittest.TestCase):
         self.assertIn("Bot API", errors.getvalue())
         self.assertNotIn("private-value", output.getvalue() + errors.getvalue())
 
+    def test_interrupt_returns_from_logs_without_traceback(self):
+        screen = MagicMock()
+        screen.getmaxyx.return_value = (24, 80)
+        screen.getch.side_effect = KeyboardInterrupt
+        with patch.object(tui, "recent_logs", return_value=[]):
+            tui.show_logs(screen)
+        screen.timeout.assert_called_with(-1)
+
     def test_log_view_follows_updates_and_resets_timeout_on_exit(self):
         screen = MagicMock()
         screen.getmaxyx.return_value = (24, 80)

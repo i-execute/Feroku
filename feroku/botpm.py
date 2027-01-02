@@ -205,9 +205,6 @@ class BotPM:
     def start_echo(self):
         @self.client.on(events.NewMessage(pattern=r"^/start"))
         async def _echo(event):
-            from .inline.bot_commands import send_start
-            from .inline.tl import TelethonBot
-
             if not event.is_private:
                 return
             await self._remember_start(event)
@@ -217,8 +214,6 @@ class BotPM:
                     f"<blockquote><code>{event.sender_id}</code></blockquote>",
                     parse_mode="HTML",
                 )
-
-            await send_start(TelethonBot(self.client), event.chat_id)
 
         self._echo_handler = _echo
 

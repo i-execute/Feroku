@@ -1,58 +1,99 @@
 import asyncio
+import io
 import logging
 import secrets
 import time
-from pathlib import Path
 
 from telethon import events, types
-from telethon.errors import RPCError
+from telethon.errors import FloodWaitError, RPCError
 from telethon.tl.functions.messages import UploadMediaRequest
 
 from .. import bot_setup, utils
+from .welcome_card import INSTALLER, VIDEO, installer_snapshot, welcome_message
 
 
-VIDEO = Path(__file__).resolve().parents[2] / "Storage" / "ExecuteForge.mp4"
-LINKS = (
-    ("Source code", "https://github.com/i-execute/Feroku"),
-    ("Modules", "https://t.me/ExecuteForge"),
-)
 PREFIX = "feroku_switch_"
+
+
+async def sync_commands(client):
+    from telethon.tl.functions.bots import GetBotCommandsRequest, SetBotCommandsRequest
+
+    scope = types.BotCommandScopeUsers()
+    expected = [types.BotCommand(**item) for item in bot_setup.COMMANDS]
+    try:
+        current = await asyncio.wait_for(client(GetBotCommandsRequest(scope, "")), 5)
+        if current != expected:
+            request = SetBotCommandsRequest(scope, "", expected)
+            if not await asyncio.wait_for(client(request), 5):
+                logging.warning("Telegram declined the private command menu")
+    except (RPCError, OSError, asyncio.TimeoutError) as error:
+        logging.warning("Command menu sync failed: %s", type(error).__name__)
+
+
+async def _welcome_document(client, peer, upload, mime_type, attributes, force_file=None):
+    media = await client(UploadMediaRequest(
+        peer=await client.get_input_entity(peer),
+        media=types.InputMediaUploadedDocument(upload, mime_type, attributes, force_file=force_file),
+    ))
+    document = media.document
+    return types.InputDocument(document.id, document.access_hash, document.file_reference)
+
+
+async def welcome_video(client, peer):
+    upload = await client.upload_file(str(VIDEO))
+    return await _welcome_document(client, peer, upload, "video/mp4", [
+        types.DocumentAttributeVideo(3.75, 1920, 1080, supports_streaming=True, nosound=True),
+        types.DocumentAttributeFilename(VIDEO.name),
+    ])
 
 
 async def send_start(bot, peer):
     client = bot.client
-    buttons = [
-        types.PageButton(types.TextPlain(label), types.InlineButtonTypeUrl(url))
-        for label, url in LINKS
-    ]
-    row = types.PageBlockButtonRow(buttons, align_center=True)
+    video = bot._welcome_video
+    installer = None
+    digest = None
+    revision = None
     try:
-        document = bot._welcome_video
-        if document is None:
-            upload = await client.upload_file(str(VIDEO))
-            media = await client(UploadMediaRequest(
-                peer=await client.get_input_entity(peer),
-                media=types.InputMediaUploadedDocument(
-                    upload, "video/mp4", [
-                        types.DocumentAttributeVideo(3.75, 1920, 1080, supports_streaming=True, nosound=True),
-                        types.DocumentAttributeFilename(VIDEO.name),
-                    ],
-                ),
-            ))
-            video = media.document
-            document = types.InputDocument(video.id, video.access_hash, video.file_reference)
-            bot._welcome_video = document
-        block = types.PageBlockVideo(
-            document.id, types.PageCaption(types.TextEmpty(), types.TextEmpty()), autoplay=True, loop=True
-        )
-        return await bot.send_rich_message(
-            peer, rich_message=types.InputRichMessage([block, row], documents=[document])
-        )
+        if video is None:
+            video = await welcome_video(client, peer)
+            bot._welcome_video = video
+    except FloodWaitError:
+        raise
     except (OSError, RPCError, ValueError, AttributeError) as error:
         bot._welcome_video = None
+        video = None
         logging.warning("Welcome video unavailable: %s", type(error).__name__)
+    try:
+        data, digest, revision = await asyncio.to_thread(installer_snapshot, INSTALLER)
+        cached = bot._welcome_installer
+        if cached is not None and cached[0] == digest:
+            installer = cached[1]
+        else:
+            source = io.BytesIO(data)
+            source.name = INSTALLER.name
+            upload = await client.upload_file(source)
+            installer = await _welcome_document(client, peer, upload, "application/octet-stream", [
+                types.DocumentAttributeFilename(INSTALLER.name),
+            ], force_file=True)
+            bot._welcome_installer = (digest, installer)
+    except FloodWaitError:
+        raise
+    except (OSError, RPCError, ValueError, AttributeError) as error:
+        bot._welcome_installer = None
+        installer = None
+        logging.warning("Welcome installer unavailable: %s", type(error).__name__)
+    try:
         return await bot.send_rich_message(
-            peer, rich_message=types.InputRichMessage([types.PageBlockHeader(types.TextPlain("Feroku")), row])
+            peer, rich_message=welcome_message(video, installer, digest, revision)
+        )
+    except FloodWaitError:
+        raise
+    except (RPCError, ValueError, AttributeError) as error:
+        bot._welcome_video = None
+        bot._welcome_installer = None
+        logging.warning("Welcome media or formatting unavailable: %s", type(error).__name__)
+        return await bot.send_rich_message(
+            peer, rich_message=welcome_message(digest=digest, revision=revision, custom=False)
         )
 
 

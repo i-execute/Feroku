@@ -308,7 +308,10 @@ class InlineManager(
         install_client_compat(self._bot_client, me=bot_me, inline=self)
         self.bot_username = inline_username
         self.bot_id = bot_me.id
+        from .bot_commands import sync_commands
+
         self._register_builtin_handlers()
+        await sync_commands(self._bot_client)
         self._cleaner_task = asyncio.ensure_future(self._cleaner())
         self.init_complete = True
         if getattr(self._allmodules, "_ready_sent", False):

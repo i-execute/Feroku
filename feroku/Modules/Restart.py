@@ -155,7 +155,17 @@ class Restart(loader.Module):
         ):
             self.set(key, None)
 
-    def _begin_restart(self, target):
+    def restart_from_restore(self, call, installed):
+        self._begin_restart(call, restore="backup" if installed else "database")
+        self._queue_restart()
+
+    def _status_title(self):
+        restored = (self._restart_reference() or {}).get("restore")
+        if restored in ("backup", "database"):
+            return f"<b>{restored.capitalize()} restored</b>"
+        return self.strings["restarting"]
+
+    def _begin_restart(self, target, restore=None):
         form = getattr(target, "form", {})
         inline_id = getattr(target, "inline_message_id", None)
         if inline_id is not None and isinstance(form, dict):
@@ -171,6 +181,8 @@ class Restart(loader.Module):
                 "message_id": getattr(target, "id", None)
                 or getattr(target, "message_id", None),
             }
+        if restore:
+            reference["restore"] = restore
         self.set("restart_pending", False)
         self.set("restart_started", time.time())
         self.set("restart_monotonic", time.monotonic())
@@ -259,7 +271,7 @@ class Restart(loader.Module):
         self.set("userbot_load_time", loaded)
         self.set("restart_runtime_id", self._runtime_id)
         await self._edit_restart_message(
-            f"{self.strings['restarting']}\n{self.strings['loaded'].format(loaded)}"
+            f"{self._status_title()}\n{self.strings['loaded'].format(loaded)}"
         )
 
     async def full_restart_complete(self):
@@ -275,7 +287,7 @@ class Restart(loader.Module):
             return
         total = self._elapsed(started, self.get("restart_monotonic"))
         await self._edit_restart_message(
-            f"{self.strings['restarting']}\n"
+            f"{self._status_title()}\n"
             f"{self.strings['fully_loaded'].format(loaded, total)}"
         )
         self._clear_restart_state()

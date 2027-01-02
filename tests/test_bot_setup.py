@@ -19,7 +19,7 @@ class BotSetupTests(unittest.IsolatedAsyncioTestCase):
         session.post.return_value.__aenter__.return_value.json = AsyncMock(
             return_value={"ok": True, "result": True}
         )
-        with patch.object(main.aiohttp, "ClientSession") as client:
+        with patch("feroku.bot_setup.aiohttp.ClientSession") as client:
             client.return_value.__aenter__.return_value = session
             status = await main.feroku._check_bot_token("123456789:" + "a" * 35)
         self.assertEqual(status, "ok")
@@ -39,7 +39,7 @@ class BotSetupTests(unittest.IsolatedAsyncioTestCase):
         token = "123456789:" + "a" * 35
         error = aiohttp.ClientConnectorError(None, OSError(111, token))
         with (
-            patch.object(main.aiohttp, "ClientSession", side_effect=error),
+            patch("feroku.bot_setup.aiohttp.ClientSession", side_effect=error),
             self.assertLogs(level="ERROR") as captured,
         ):
             status = await main.feroku._check_bot_token(token)
@@ -89,7 +89,7 @@ class BotSetupTests(unittest.IsolatedAsyncioTestCase):
             patch.object(main, "CONFIG_PATH", Path(root, "config.json")),
             patch.object(main, "_CONFIG_CACHE", None),
             patch.object(main, "_CONFIG_MTIME_NS", None),
-            patch.object(main.aiohttp, "ClientSession") as client,
+            patch("feroku.bot_setup.aiohttp.ClientSession") as client,
         ):
             client.return_value.__aenter__.return_value = session
             await main.feroku._get_bot_token(ui)

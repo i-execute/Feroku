@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import logging
 import os
 import string
 import sys
@@ -26,6 +27,18 @@ def terminal(enabled=True):
         yield None
         return
     screen = curses.initscr()
+    streams = [
+        handler for root in logging.getLogger().handlers
+        for handler in getattr(root, "targets", (root,))
+        if isinstance(handler, logging.StreamHandler)
+        and getattr(handler.stream, "isatty", lambda: False)()
+    ]
+
+    def quiet(record):
+        return False
+
+    for handler in streams:
+        handler.addFilter(quiet)
     try:
         curses.noecho()
         curses.raw()
@@ -34,6 +47,8 @@ def terminal(enabled=True):
             curses.curs_set(0)
         yield Setup(screen, curses)
     finally:
+        for handler in streams:
+            handler.removeFilter(quiet)
         screen.keypad(False)
         curses.noraw()
         curses.echo()
@@ -76,7 +91,7 @@ class Setup:
     def draw(self, step, value="", hint="", error="", status=""):
         screen = self.screen
         height, cols = screen.getmaxyx()
-        width = min(66, cols - 2)
+        width = min(64, cols - 6)
         left = (cols - width) // 2
         if step != self.step:
             screen.clear()
@@ -89,7 +104,9 @@ class Setup:
             screen.refresh()
             return False
         lines = textwrap.wrap(hint or self.hints[step], width - 2)
-        hint_rows = max(len(lines), 2 if width >= 45 else 3)
+        if len(lines) > height - 10:
+            lines = textwrap.wrap(("Paste your bot token.", "Enter API ID.", "Enter API hash.", "Enter Telegram ID.")[step], width - 2)
+        hint_rows = max(len(lines), 2)
         top = max(0, (height - 10 - hint_rows) // 2)
 
         def line(row, text, style=0):
@@ -97,12 +114,20 @@ class Setup:
                 screen.addnstr(top + row, left, text, width, style)
 
         bold = self.keys.A_BOLD
+        bottom = min(height - top - 1, 9 + hint_rows)
+        for y in range(1, bottom):
+            with contextlib.suppress(self.keys.error):
+                screen.addnstr(top + y, left - 2, "│", 1, self.muted)
+                screen.addnstr(top + y, left + width + 1, "│", 1, self.muted)
+        with contextlib.suppress(self.keys.error):
+            screen.addnstr(top + bottom, left - 2, "╰" + "─" * (width + 2) + "╯", width + 4, self.muted)
         title = "FEROKU  /  CHANGE BOT" if self.switching else "FEROKU  /  SETUP".ljust(width - 5) + f"{step+1} / 4"
-        line(0, title, self.accent | bold)
+        with contextlib.suppress(self.keys.error):
+            screen.addnstr(top, left - 2, "╭ " + title.ljust(width) + " ╮", width + 4, self.accent | bold)
         length, extra = divmod(width - 3, 4)
         bars = [("━" if i <= step else "·") * (length + (i < extra)) for i in range(4)]
         line(1, "━" * width if self.switching else " ".join(bars), self.accent)
-        line(3, self.titles[step], bold)
+        line(3, self.titles[step], self.accent | bold)
         for i, part in enumerate(lines):
             line(4 + i, part, self.muted)
         row = 5 + hint_rows
@@ -111,7 +136,7 @@ class Setup:
         if error:
             line(row + 1, error, self.accent | bold)
         if not status:
-            line(min(row + 3, height - top - 1), "Enter  Continue    Esc  Exit" if width >= 28 else "Enter  Next   Esc  Exit", self.muted)
+            line(min(row + 3, bottom - 1), "Enter  Continue    Esc  Exit" if width >= 28 else "Enter  Next   Esc  Exit", self.muted)
         screen.refresh()
         return True
 

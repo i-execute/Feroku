@@ -293,7 +293,11 @@ async def run_bot_setup() -> bool | str:
                 ui.draw(3, status="Connecting to Telegram...")
             me = await bot.start()
             if first_run:
-                hint = f"Open @{me.username} and send /start to get your Telegram ID."
+                from .inline.core import InlineManager
+
+                username = InlineManager._select_inline_bot_username(me)
+                target = f"@{username}" if username else "your bot"
+                hint = f"Open {target} and send /start to get your Telegram ID."
                 bot.start_echo()
                 try:
                     if ui:

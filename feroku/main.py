@@ -7,7 +7,6 @@ import asyncio
 import collections
 import contextlib
 import importlib
-import io
 import json
 import logging
 import os
@@ -20,7 +19,6 @@ import sys
 import traceback
 from pathlib import Path
 
-import aiohttp
 
 try:
     import fcntl
@@ -38,11 +36,8 @@ from telethon.network.connection import (
 )
 from telethon.sessions import SQLiteSession
 from telethon.tl import types
-from telethon.tl.functions.messages import EditMessageRequest, UploadMediaRequest
-from telethon.tl.types import InputMediaWebPage
 
 from . import bot_setup, database, loader, setup_ui, utils
-from .assets import FEROKU_IMAGE_URL
 from ._compat import (
     install_client_compat,
     install_main_compat,
@@ -129,24 +124,6 @@ def save_config_key(key: str, value: str) -> bool:
 
 class InteractiveAuthRequired(Exception):
     pass
-
-async def _startup_photo() -> io.BytesIO:
-    try:
-        data = Path(utils.get_asset_path("Feroku.PNG")).read_bytes()
-    except OSError:
-        data = bytearray()
-        timeout = aiohttp.ClientTimeout(total=10)
-        async with aiohttp.ClientSession(timeout=timeout) as session:
-            async with session.get(FEROKU_IMAGE_URL) as response:
-                response.raise_for_status()
-                async for chunk in response.content.iter_chunked(65536):
-                    data.extend(chunk)
-                    if len(data) > 5 * 1024 * 1024:
-                        raise ValueError("Startup image is too large")
-    image = io.BytesIO(data)
-    image.name = "Feroku.png"
-    return image
-
 
 class Feroku:
     def __init__(self):
@@ -744,58 +721,43 @@ class Feroku:
                     "</blockquote>"
                 )
                 msg_text, entities = await bot._parse_message_text(text, "html")
+                from .inline.bot_commands import VIDEO, welcome_video
+
                 if handler.mod.config["RICH_LOGS"]:
                     rich_bot = handler.mod.inline.bot
-                    blocks = [types.PageBlockBlockquote(
-                        types.TextPlain(msg_text), types.TextEmpty()
-                    )]
-                    photos = None
+                    blocks = [types.PageBlockBlockquote(types.TextPlain(msg_text), types.TextEmpty())]
                     try:
-                        image = await _startup_photo()
-                        uploaded = await bot.upload_file(image)
-                        peer = await bot.get_input_entity(log_chat_id)
-                        media = await bot(UploadMediaRequest(
-                            peer=peer, media=types.InputMediaUploadedPhoto(uploaded)
-                        ))
-                        photo = media.photo
-                        photos = [types.InputPhoto(photo.id, photo.access_hash, photo.file_reference)]
-                        blocks.insert(0, types.PageBlockPhoto(
-                            photo.id, types.PageCaption(types.TextEmpty(), types.TextEmpty())
-                        ))
-                    except (aiohttp.ClientError, asyncio.TimeoutError, RPCError, OSError, ValueError, AttributeError) as error:
-                        logging.warning("Failed to upload startup image: %s", error)
-                    await rich_bot.send_rich_message(
-                        log_chat_id,
-                        rich_message=types.InputRichMessage(blocks, photos=photos, noautolink=True),
-                        message_thread_id=message_thread_id,
-                        disable_notification=True,
-                    )
+                        video = await welcome_video(bot, log_chat_id)
+                        block = types.PageBlockVideo(
+                            video.id, types.PageCaption(types.TextEmpty(), types.TextEmpty()),
+                            autoplay=True, loop=True,
+                        )
+                        await rich_bot.send_rich_message(
+                            log_chat_id,
+                            rich_message=types.InputRichMessage([block, *blocks], documents=[video], noautolink=True),
+                            message_thread_id=message_thread_id,
+                            disable_notification=True,
+                        )
+                    except (RPCError, OSError, ValueError, AttributeError) as error:
+                        logging.warning("Startup video unavailable: %s", type(error).__name__)
+                        await rich_bot.send_rich_message(
+                            log_chat_id, rich_message=types.InputRichMessage(blocks, noautolink=True),
+                            message_thread_id=message_thread_id, disable_notification=True,
+                        )
                 else:
-                    msg = await bot.send_message(
-                        log_chat_id,
-                        msg_text,
-                        formatting_entities=entities,
-                        reply_to=message_thread_id,
-                        link_preview=False,
-                    )
-                    peer = await bot.get_input_entity(log_chat_id)
-                    current = await bot.get_messages(log_chat_id, ids=msg.id)
-                    await bot(EditMessageRequest(
-                        peer=peer,
-                        id=msg.id,
-                        message=msg_text,
-                        media=InputMediaWebPage(
-                            url=FEROKU_IMAGE_URL,
-                            optional=True,
-                            force_large_media=True,
-                        ),
-                        invert_media=True,
-                        reply_markup=current.reply_markup if current else None,
-                        entities=entities,
-                        no_webpage=False,
-                    ))
+                    try:
+                        await bot.send_file(
+                            log_chat_id, str(VIDEO), caption=msg_text, formatting_entities=entities,
+                            reply_to=message_thread_id, supports_streaming=True, silent=True,
+                        )
+                    except (RPCError, OSError, ValueError) as error:
+                        logging.warning("Startup video unavailable: %s", type(error).__name__)
+                        await bot.send_message(
+                            log_chat_id, msg_text, formatting_entities=entities,
+                            reply_to=message_thread_id, link_preview=False,
+                        )
             except Exception as badge_error:
-                logging.debug("Failed to send badge photo: %s", badge_error)
+                logging.debug("Failed to send startup badge: %s", badge_error)
             logging.debug(
                 "· Started for %s · Prefix: «%s» ·",
                 client.tg_id,

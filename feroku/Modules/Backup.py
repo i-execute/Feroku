@@ -270,7 +270,7 @@ class Backup(loader.Module):
                 key = "all_restored" if install else "db_restored"
                 await system_ui.edit(self, call, self.strings[key], reply_markup=[])
             finally:
-                await self.invoke("restart", peer=message.peer_id)
+                self.lookup("Restart").restart_from_restore(call, install)
 
         rows = [[{"text": "Restore database only", "callback": confirm, "style": "primary"}]]
         if sources:

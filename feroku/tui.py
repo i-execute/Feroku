@@ -208,7 +208,10 @@ def show_logs(screen):
                     screen.addnstr(row, 0, line.rstrip().replace("\t", " "), max(0, width - 1))
                 screen.addnstr(height - 1, 0, "f follow/pause   Up/Down scroll   r refresh   q back", max(0, width - 1))
             screen.refresh()
-            key = screen.getch()
+            try:
+                key = screen.getch()
+            except KeyboardInterrupt:
+                return
             if key in (27, ord("q")):
                 return
             if key in (curses.KEY_UP, ord("k")):
@@ -229,33 +232,48 @@ def choose(screen, title, rows, status, note=""):
     selected = 0
     while True:
         screen.erase()
-        height, width = screen.getmaxyx()
-        width = min(78, width - 2)
-        left = max(0, (screen.getmaxyx()[1] - width) // 2)
+        height, cols = screen.getmaxyx()
+        if height < 10 or cols < 28:
+            with contextlib.suppress(curses.error):
+                screen.addnstr(0, 0, "Resize terminal or Esc", max(0, cols - 1))
+            screen.refresh()
+            if screen.getch() in (27, ord("q")):
+                return None
+            continue
+        width = min(72, cols - 6)
+        left = (cols - width) // 2
+        accent = curses.color_pair(1) | curses.A_BOLD
+        muted = curses.color_pair(3)
+        stride = 2 if height >= 8 + len(rows) * 2 else 1
+        count = min(len(rows), (height - 8) // stride)
+        first = max(0, selected - count + 1)
+        bottom = 5 + stride * count
+        top = (height - bottom - 2) // 2
 
         def line(y, text, attr=0):
-            if width > 4 and y < height - 1:
-                with contextlib.suppress(curses.error):
-                    screen.addnstr(y, left, text, width, attr)
+            with contextlib.suppress(curses.error):
+                screen.addnstr(top + y, left, text, width, attr)
 
-        accent = curses.color_pair(1) | curses.A_BOLD
-        line(1, "FEROKU   /   " + title.upper(), accent)
-        line(2, "─" * width, accent)
-        line(3, f"Service   {status}      Local modules   {len(modules())}")
-        count = max(1, (height - 10) // 2)
-        first = max(0, selected - count + 1)
-        for index, (label, hint) in enumerate(rows[first : first + count], first):
-            y = 5 + (index - first) * 2
+        header = " FEROKU / " + title.upper() + " "
+        position = f" {selected + 1}/{len(rows)} "
+        header = header[:width - len(position)].ljust(width - len(position), "─")
+        with contextlib.suppress(curses.error):
+            screen.addstr(top, left - 2, "╭─" + header + position + "─╮", accent)
+            for y in range(1, bottom):
+                screen.addstr(top + y, left - 2, "│", muted)
+                screen.addstr(top + y, left + width + 1, "│", muted)
+            screen.addstr(top + bottom, left - 2, "╰" + "─" * (width + 2) + "╯", muted)
+        line(1, f" {status.upper()}   │   {len(modules())} modules", accent)
+        line(2, "─" * width, muted)
+        for index, (label, hint) in enumerate(rows[first:first + count], first):
+            y = 3 + (index - first) * stride
             active = index == selected
-            line(
-                y,
-                ((" > " if active else "   ") + label).ljust(width),
-                curses.color_pair(2) | curses.A_BOLD if active else 0,
-            )
-            line(y + 1, "   " + hint, curses.color_pair(3))
-        line(height - 4, note, accent)
-        line(height - 3, "─" * width, accent)
-        line(height - 2, "Up/Down  Move   Enter  Select   Esc  Back")
+            line(y, ((" › " if active else "   ") + label).ljust(width),
+                 curses.color_pair(2) | curses.A_BOLD if active else 0)
+            if stride == 2:
+                line(y + 1, "   " + hint, muted)
+        line(bottom - 2, note or (rows[selected][1] if stride == 1 else ""), accent)
+        line(bottom - 1, "↑↓ Move   Enter Select   Esc Back" if width >= 33 else "↑↓   Enter   Esc", muted)
         screen.refresh()
         key = screen.getch()
         if key in (27, ord("q")):
@@ -294,7 +312,7 @@ def dashboard(screen):
         curses.use_default_colors()
         if curses.COLORS >= 256:
             curses.init_pair(1, 111, -1)
-            curses.init_pair(2, 231, 24)
+            curses.init_pair(2, 189, 17)
             curses.init_pair(3, 146, -1)
         else:
             curses.init_pair(1, curses.COLOR_CYAN, -1)
@@ -484,7 +502,10 @@ def main(argv=()):
     config = read_config()
     if not all(config.get(key) for key in REQUIRED_CONFIG):
         os.execv(sys.executable, [sys.executable, "-m", "feroku"])
-    curses.wrapper(dashboard)
+    try:
+        curses.wrapper(dashboard)
+    except KeyboardInterrupt:
+        return 130
 
 
 if __name__ == "__main__":
